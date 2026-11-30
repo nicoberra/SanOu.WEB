@@ -1124,12 +1124,12 @@ function openModal(id) {
                     <button class="btn-add-cart" onclick="addToCart(${p.id}); closeModal()" >
                         <i class="fas fa-cart-shopping" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
                     </button>
-                    <a class="btn-wa-ficha" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola San Ou! Me interesa: ' + p.name)}" target="_blank" rel="noopener" onclick="sanouTrack('whatsapp', ${JSON.stringify(p.name).replace(/"/g, '&quot;')})">
-                        <i class="fab fa-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
-                    </a>
                     <button class="btn-quick-buy mf-rapida btn-comprar-ahora" onclick="quickBuy(${p.id})" >
                         <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
                     </button>
+                    <a class="btn-wa-ficha" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola San Ou! Me interesa: ' + p.name)}" target="_blank" rel="noopener" onclick="sanouTrack('whatsapp', ${JSON.stringify(p.name).replace(/"/g, '&quot;')})">
+                        <i class="fab fa-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
+                    </a>
                 </div>
                 ${combosHTML(p)}
                 <details class="mf-acc"${window.innerWidth > 700 ? ' open' : ''}>

@@ -5628,3 +5628,15 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
     .btn-quick-buy.btn-comprar-ahora:active { transform: none; transition: box-shadow .25s ease, filter .25s ease; }
 }
 .modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora i { margin-right: 6px; }
+/* Ficha: "Consultar por WhatsApp" pasa a ser secundario y discreto (debajo de los botones de compra) */
+.modal-product .modal-buttons .btn-wa-ficha {
+    background: transparent; color: #e8e8e8; border: 1px solid rgba(255,255,255,.16);
+    border-radius: 12px; padding: 11px 16px; font-size: .88rem; font-weight: 700;
+    text-transform: none; letter-spacing: 0;
+    transition: border-color .25s ease, color .25s ease, background .25s ease, transform .16s ease;
+}
+.modal-product .modal-buttons .btn-wa-ficha i { color: #25D366; font-size: 1.1rem; }
+@media (hover: hover) {
+    .modal-product .modal-buttons .btn-wa-ficha:hover { background: rgba(37,211,102,.08); border-color: rgba(37,211,102,.55); color: #fff; }
+}
+.modal-product .modal-buttons .btn-wa-ficha:active { transform: scale(.98); }
