@@ -969,24 +969,30 @@ function stockChipHTML(p) {
     return '<span class="stock-chip"><i class="fas fa-check"></i> En stock</span>';
 }
 
+// Aviso de stock SOLO cuando cambia la compra (reserva / pocas unidades); "En stock" ya no se muestra.
+function avisoStockCard(p) {
+    if (p.inStock === false) return '<p class="pc-aviso pc-aviso--reserva"><i class="fas fa-clock"></i> Sin stock · entrega en 20 días</p>';
+    if (p.quedan === 1) return '<p class="pc-aviso"><i class="fas fa-fire"></i> ¡Queda 1 sola!</p>';
+    if (p.quedan > 1) return `<p class="pc-aviso"><i class="fas fa-fire"></i> ¡Quedan solo ${p.quedan}!</p>`;
+    if (p.lowStock) return '<p class="pc-aviso"><i class="fas fa-fire"></i> ¡Pocas unidades!</p>';
+    return '';
+}
+// Tarjeta del catálogo, compacta: foto, nombre, el dato principal, precio y botones de compra.
+// La descripción y la ficha técnica completas se ven al abrir el producto.
 function productCardHTML(p) {
     const isFav = getFavs().includes(p.id);
-    const stockChip = stockChipHTML(p);
     return `
-        <div class="product-card${p.inStock === false ? ' a-reserva' : ''}" id="pc-${p.id}" onclick="openModal(${p.id})" style="cursor:pointer">
+        <div class="product-card pc-compacta${p.inStock === false ? ' a-reserva' : ''}" id="pc-${p.id}" onclick="openModal(${p.id})" style="cursor:pointer">
             ${discountBadge(p)}
             <button class="fav-icon-btn${isFav ? ' active' : ''}" data-id="${p.id}" onclick="event.stopPropagation(); toggleFav(${p.id})" title="Guardar en favoritos">
                 <i class="fas fa-heart"></i>
             </button>
             ${cardMedia(p)}
             <div class="product-info">
-                <div class="product-chips">
-                    <span class="product-badge">${p.badge || CAT_NAMES[p.category]}</span>
-                    ${stockChip}
-                </div>
                 <h3 class="product-name">${p.name}</h3>
-                <p class="product-desc">${p.desc}</p>
-                <div class="specs-table">${specsRows(p.specs)}</div>
+                ${p.badge ? `<p class="pc-dato">${p.badge}</p>` : ''}
+                ${avisoStockCard(p)}
+                <div class="pc-abajo">
                 ${priceHTML(p)}
                 <div class="product-buttons" onclick="event.stopPropagation()">
                     <button class="btn-add-cart" id="add-${p.id}" onclick="addToCart(${p.id})" >
@@ -996,9 +1002,8 @@ function productCardHTML(p) {
                         ${p.inStock === false ? 'Reserva rápida' : 'Compra rápida'}
                     </button>
                 </div>
-                <button class="btn-ver-detalle" onclick="event.stopPropagation(); openModal(${p.id})">
-                    Ver más detalles <i class="fas fa-arrow-right"></i>
-                </button>
+                <button class="pc-ver" onclick="event.stopPropagation(); openModal(${p.id})">Ver detalles <i class="fas fa-arrow-right"></i></button>
+                </div>
             </div>
         </div>`;
 }
@@ -1392,29 +1397,7 @@ function searchProducts(query) {
         const qSeguro = String(query).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         grid.innerHTML = `<div class="tienda-vacio"><i class="fas fa-magnifying-glass"></i><h4>No encontramos "${qSeguro}"</h4><p>Probá con el modelo (ej. HHY-70A) o el tipo de herramienta. Si no lo tenemos a la vista, te lo conseguimos.</p><div class="tienda-vacio-btns"><button type="button" onclick="filterProducts('all')">Ver todos los productos</button><a href="https://wa.me/5491131751517?text=${encodeURIComponent('Hola San Ou! Busco: ' + query)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Preguntar por WhatsApp</a></div></div>`;
     } else {
-        grid.innerHTML = list.map(p => `
-            <div class="product-card${p.inStock === false ? ' a-reserva' : ''}" id="pc-${p.id}" onclick="openModal(${p.id})" style="cursor:pointer">
-                ${cardMedia(p)}
-                <div class="product-info">
-                    <span class="product-badge">${p.badge || CAT_NAMES[p.category]}</span>
-                    <h3 class="product-name">${p.name}</h3>
-                    <p class="product-desc">${p.desc}</p>
-                    <div class="specs-table">${specsRows(p.specs)}</div>
-                    ${priceHTML(p)}
-                    <div class="product-buttons" onclick="event.stopPropagation()">
-                        <button class="btn-add-cart" id="add-${p.id}" onclick="addToCart(${p.id})" >
-                            ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
-                        </button>
-                        <button class="btn-quick-buy" onclick="quickBuy(${p.id})" >
-                            ${p.inStock === false ? 'Reserva rápida' : 'Compra rápida'}
-                        </button>
-                    </div>
-                    <button class="btn-ver-detalle" onclick="event.stopPropagation(); openModal(${p.id})">
-                        Ver más detalles <i class="fas fa-arrow-right"></i>
-                    </button>
-                </div>
-            </div>
-        `).join('');
+        grid.innerHTML = list.map(productCardHTML).join('');   // misma tarjeta compacta que el catálogo
     }
     irAProductos();
 }

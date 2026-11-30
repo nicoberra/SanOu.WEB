@@ -5503,3 +5503,41 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 .kl-franja button{flex:none;height:38px;padding:0 14px;border:0;border-radius:9px;background:var(--yellow);color:#111;font-weight:800;font-size:.82rem;cursor:pointer;transition:transform .12s}
 .kl-franja button:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.kl-franja button{transition:none}.kl-franja button:active{transform:none}}
+
+/* ═══ Tarjeta de producto compacta (30/11/2026): menos texto, botones de compra siempre a la vista.
+   Foto · nombre (máx. 2 líneas) · dato principal · aviso de stock solo si importa · precio y botones
+   abajo, alineados en todas las tarjetas. La descripción y la ficha completas están al abrir el producto. */
+.product-card.pc-compacta .product-info { gap: 6px; padding: 16px 16px 18px; }
+.pc-compacta .product-name {
+    font-size: 1rem; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    min-height: 2.6em;
+}
+.pc-dato { margin: 0; color: var(--gray); font-size: .82rem; font-weight: 600; letter-spacing: .01em; }
+.pc-aviso { margin: 0; font-size: .78rem; font-weight: 700; color: #ffb020; display: flex; align-items: center; gap: 6px; }
+.pc-aviso--reserva { color: #ff9d2e; }
+.pc-abajo { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.pc-ver {
+    background: none; border: none; color: var(--gray); font: inherit; font-size: .82rem; font-weight: 600;
+    cursor: pointer; padding: 2px 0 0; align-self: center; display: inline-flex; align-items: center; gap: 6px;
+    transition: color .2s;
+}
+.pc-ver i { font-size: .72rem; transition: transform .2s; }
+@media (hover: hover) { .pc-ver:hover { color: var(--yellow); } .pc-ver:hover i { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .pc-ver i { transition: none; } }
+/* Precio compacto en la tarjeta: sin recuadros, el precio grande y debajo el de transferencia en una línea */
+.pc-compacta .product-price-bar {
+    background: none; border: none; padding: 0; margin: 0;
+    display: flex; align-items: baseline; justify-content: flex-start; gap: 10px; flex-wrap: wrap;
+}
+.pc-compacta .product-price-bar .price-label { display: none; }
+.pc-compacta .price-values, .pc-compacta .price-values--stack { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 8px; }
+.pc-compacta .price-amount { font-size: 1.55rem; line-height: 1; }
+.pc-compacta .price-old { font-size: .85rem; }
+.pc-compacta .price-transfer {
+    background: none; border: none; padding: 0; margin: -4px 0 0;
+    font-size: .8rem; color: var(--gray); display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap;
+}
+.pc-compacta .price-transfer i { display: none; }
+.pc-compacta .price-transfer b { color: #4ade80; font-size: .95rem; }
+.pc-compacta .price-transfer em { display: none; }
