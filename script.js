@@ -2998,18 +2998,27 @@ function initHeroVideo() {
     const idx = videos.indexOf(chosen) + 1;
     if (idx > 0 && !video.getAttribute('poster')) video.setAttribute('poster', 'hero-poster-' + idx + '.webp');
 
-    // El video pesa varios MB. Se carga recién cuando la página ya terminó
-    // de cargar lo importante (fotos, precios, textos), así no compite con eso.
+    // Apenas está el primer cuadro (poster de ~20 KB) se saca la tuerca de "cargando": se ve la imagen al instante.
+    const pantalla = video.closest('.iphone-screen');
+    if (idx > 0 && pantalla) {
+        const pre = new Image();
+        pre.onload = () => pantalla.classList.add('video-listo');
+        pre.src = 'hero-poster-' + idx + '.webp';
+    }
+
+    // El video (1–4 MB, 540p sin audio, con "faststart": arranca a reproducir mientras baja)
+    // se pide enseguida, sin esperar a que termine de cargar toda la página (antes esperaba al
+    // evento "load" y tardaba mucho en celu y en compu).
     const cargar = () => {
         if (video.dataset.cargado) return;
         video.dataset.cargado = '1';
+        video.preload = 'auto';
         video.src = chosen;
         video.load();
         video.play().catch(() => {});
     };
-
-    if (document.readyState === 'complete') cargar();
-    else window.addEventListener('load', cargar, { once: true });
+    if ('requestIdleCallback' in window) requestIdleCallback(cargar, { timeout: 600 });
+    else setTimeout(cargar, 200);
 }
 
 // ─────────────────────────────────────────────────────────────────
