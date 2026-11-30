@@ -5558,3 +5558,73 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 }
 .pc-compacta .btn-add-cart:active, .pc-compacta .btn-quick-buy:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .pc-compacta .btn-add-cart:active, .pc-compacta .btn-quick-buy:active { transform: none; } }
+
+/* ═══ Botón "Comprar ahora" premium (clase común .btn-comprar-ahora: tarjetas, buscador y ficha).
+   Negro + dorado con terminación metálica, brillo diagonal cada 6 s y pulso del rayo sincronizado.
+   Solo CSS (transform/opacity/box-shadow/filter); no cambia tamaños ni afecta los clics. */
+.btn-quick-buy.btn-comprar-ahora,
+.modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora {
+    position: relative; overflow: hidden; isolation: isolate;
+    background: linear-gradient(110deg, #111111 0%, #393323 50%, #202020 100%);
+    border: 1px solid #FFD700;
+    color: #fff; font-weight: 800;
+    box-shadow:
+        0 0 14px rgba(255, 215, 0, .16),
+        inset 0 1px 0 rgba(255, 255, 255, .09),
+        inset 0 -1px 0 rgba(0, 0, 0, .45),
+        inset 0 0 18px rgba(255, 215, 0, .05);
+    transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+    will-change: transform;
+}
+/* Brillo diagonal dorado: cruza el botón de izquierda a derecha cada 6 s */
+.btn-quick-buy.btn-comprar-ahora::after {
+    content: ""; position: absolute; top: 0; left: -60%; width: 45%; height: 100%;
+    background: linear-gradient(105deg, transparent 0%, rgba(255, 215, 0, .22) 45%, rgba(255, 240, 170, .32) 50%, rgba(255, 215, 0, .22) 55%, transparent 100%);
+    transform: skewX(-20deg) translateX(0); opacity: 0;
+    pointer-events: none; z-index: -1;
+    animation: sanouBrilloCompra 6s ease-in-out infinite;
+}
+@keyframes sanouBrilloCompra {
+    0%, 70%  { transform: skewX(-20deg) translateX(0);    opacity: 0; }
+    73%      { opacity: 1; }
+    92%      { transform: skewX(-20deg) translateX(390%); opacity: 1; }
+    95%, 100%{ transform: skewX(-20deg) translateX(390%); opacity: 0; }
+}
+/* Rayo dorado con resplandor suave y un pequeño pulso cuando pasa el brillo */
+.btn-quick-buy.btn-comprar-ahora i,
+.modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora i {
+    color: #FFD700;
+    filter: drop-shadow(0 0 4px rgba(255, 215, 0, .55));
+    display: inline-block;
+    animation: sanouRayoPulso 6s ease-in-out infinite;
+}
+@keyframes sanouRayoPulso {
+    0%, 76%, 100% { transform: scale(1);    filter: drop-shadow(0 0 4px rgba(255, 215, 0, .55)); }
+    83%           { transform: scale(1.16); filter: drop-shadow(0 0 8px rgba(255, 215, 0, .85)); }
+    90%           { transform: scale(1);    filter: drop-shadow(0 0 4px rgba(255, 215, 0, .55)); }
+}
+@media (hover: hover) {
+    .btn-quick-buy.btn-comprar-ahora:hover,
+    .modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora:hover {
+        background: linear-gradient(110deg, #111111 0%, #393323 50%, #202020 100%);
+        border-color: #FFD700;
+        transform: scale(1.02);
+        filter: brightness(1.14);
+        box-shadow:
+            0 0 22px rgba(255, 215, 0, .34),
+            inset 0 1px 0 rgba(255, 255, 255, .12),
+            inset 0 -1px 0 rgba(0, 0, 0, .45),
+            inset 0 0 22px rgba(255, 215, 0, .08);
+    }
+}
+.btn-quick-buy.btn-comprar-ahora:active,
+.modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora:active { transform: scale(.97); }
+.btn-quick-buy.btn-comprar-ahora:focus-visible { outline: 2px solid #FFD700; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    .btn-quick-buy.btn-comprar-ahora::after { animation: none; opacity: 0; }
+    .btn-quick-buy.btn-comprar-ahora i { animation: none; }
+    .btn-quick-buy.btn-comprar-ahora,
+    .btn-quick-buy.btn-comprar-ahora:hover,
+    .btn-quick-buy.btn-comprar-ahora:active { transform: none; transition: box-shadow .25s ease, filter .25s ease; }
+}
+.modal-product .modal-buttons .btn-quick-buy.btn-comprar-ahora i { margin-right: 6px; }

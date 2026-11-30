@@ -998,7 +998,7 @@ function productCardHTML(p) {
                     <button class="btn-add-cart" id="add-${p.id}" onclick="addToCart(${p.id})" >
                         <i class="fas fa-cart-plus" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
                     </button>
-                    <button class="btn-quick-buy" onclick="quickBuy(${p.id})" >
+                    <button class="btn-quick-buy btn-comprar-ahora" onclick="quickBuy(${p.id})" >
                         <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
                     </button>
                 </div>
@@ -1136,8 +1136,8 @@ function openModal(id) {
                     <a class="btn-wa-ficha" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola San Ou! Me interesa: ' + p.name)}" target="_blank" rel="noopener" onclick="sanouTrack('whatsapp', ${JSON.stringify(p.name).replace(/"/g, '&quot;')})">
                         <i class="fab fa-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
                     </a>
-                    <button class="btn-quick-buy mf-rapida" onclick="quickBuy(${p.id})" >
-                        ${p.inStock === false ? 'Reserva rápida' : 'Compra rápida'} <i class="fas fa-bolt" aria-hidden="true"></i>
+                    <button class="btn-quick-buy mf-rapida btn-comprar-ahora" onclick="quickBuy(${p.id})" >
+                        <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
                     </button>
                 </div>
                 ${combosHTML(p)}
