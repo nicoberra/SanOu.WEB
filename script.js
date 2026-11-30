@@ -996,10 +996,10 @@ function productCardHTML(p) {
                 ${priceHTML(p)}
                 <div class="product-buttons" onclick="event.stopPropagation()">
                     <button class="btn-add-cart" id="add-${p.id}" onclick="addToCart(${p.id})" >
-                        ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
+                        <i class="fas fa-cart-plus" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
                     </button>
                     <button class="btn-quick-buy" onclick="quickBuy(${p.id})" >
-                        ${p.inStock === false ? 'Reserva rápida' : 'Compra rápida'}
+                        <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
                     </button>
                 </div>
                 <button class="pc-ver" onclick="event.stopPropagation(); openModal(${p.id})">Ver detalles <i class="fas fa-arrow-right"></i></button>

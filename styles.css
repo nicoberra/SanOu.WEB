@@ -5541,3 +5541,20 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 .pc-compacta .price-transfer i { display: none; }
 .pc-compacta .price-transfer b { color: #4ade80; font-size: .95rem; }
 .pc-compacta .price-transfer em { display: none; }
+/* Botones de la tarjeta compacta: uno abajo del otro, a todo el ancho, con ícono */
+.pc-compacta .product-buttons { grid-template-columns: 1fr; gap: 10px; }
+.pc-compacta .btn-add-cart, .pc-compacta .btn-quick-buy {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 14px 12px; border-radius: 12px; font-size: .98rem; font-weight: 900;
+    transition: background .2s, transform .15s, box-shadow .2s, border-color .2s;
+}
+.pc-compacta .btn-add-cart i, .pc-compacta .btn-quick-buy i { font-size: 1.05rem; }
+.pc-compacta .btn-add-cart { box-shadow: 0 6px 18px rgba(255,212,0,.18); }
+.pc-compacta .btn-quick-buy { background: #1d1d1d; border: 1.5px solid rgba(255,212,0,.55); color: #fff; }
+.pc-compacta .btn-quick-buy i { color: var(--yellow); }
+@media (hover: hover) {
+    .pc-compacta .btn-add-cart:hover { box-shadow: 0 8px 24px rgba(255,212,0,.32); }
+    .pc-compacta .btn-quick-buy:hover { background: rgba(255,212,0,.1); border-color: var(--yellow); }
+}
+.pc-compacta .btn-add-cart:active, .pc-compacta .btn-quick-buy:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .pc-compacta .btn-add-cart:active, .pc-compacta .btn-quick-buy:active { transform: none; } }
