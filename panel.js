@@ -635,7 +635,7 @@ async function renderFacturacion(){
     // Cada venta: monto (facturación) + ganancia (facturación − costo). medible = tiene todos los costos cargados.
     const ventas = pedidos.filter(ventaCobrada).map(p => {
         const g = gananciaPedido(p);
-        return { fecha: parseFechaCRM(p.fecha), monto: montoVenta(p), ganancia: g.ganancia, medible: g.medible, items: parseDetalle(p.detalle), cliente: p.cliente };
+        return { fecha: parseFechaCRM(p.fecha), monto: montoVenta(p), ganancia: g.ganancia, medible: g.medible, items: parseDetalle(p.detalle), cliente: p.cliente, detalle: p.detalle, id: p.id, web: esPedWeb(p) };
     }).filter(x => x.fecha);
     if (!ventas.length) {
         v.innerHTML = `<div class="panel-vacio"><i class="fas fa-coins"></i><h3>Sin ventas todavía</h3><p>Cargá pedidos y acá vas a ver la facturación y el beneficio por semana, mes y año.</p></div>`;
@@ -654,6 +654,9 @@ async function renderFacturacion(){
     const fact = arr => arr.reduce((s,x)=>s+x.monto, 0);
     const benef = arr => { let g=0, m=0; arr.forEach(x=>{ if(x.medible){ g+=x.ganancia; m++; } }); return { g, m, total: arr.length }; };
     const benSem = benef(enSemana), benMes = benef(enMes), benAnio = benef(enAnio);
+    // Listas para desplegar al tocar una tarjeta (más nuevas primero).
+    const desc = arr => arr.slice().sort((a,b)=>b.fecha-a.fecha);
+    _factListas = { sem: desc(enSemana), mes: desc(enMes), anio: desc(enAnio) };
     // Subtítulo de una tarjeta de beneficio: avisa si faltan costos.
     const benSub = b => b.total === 0 ? 'sin ventas' : (b.m === b.total ? 'facturación − costo' : `${b.m} de ${b.total} con costo`);
 
@@ -700,29 +703,31 @@ async function renderFacturacion(){
     v.innerHTML = `
         <h4 class="dash-sec">💰 Facturación</h4>
         <div class="dash-cards">
-            <div class="dash-card"><div class="dash-ic"><i class="fas fa-calendar-week"></i></div>
+            <div class="dash-card" data-tipo="fact" data-per="sem" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-calendar-week"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(fact(enSemana))}</div>
                 <div class="dash-tit">Esta semana</div><div class="dash-sub">${enSemana.length} venta${enSemana.length!==1?'s':''}</div></div>
-            <div class="dash-card"><div class="dash-ic"><i class="fas fa-calendar-days"></i></div>
+            <div class="dash-card" data-tipo="fact" data-per="mes" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-calendar-days"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(fact(enMes))}</div>
                 <div class="dash-tit">Este mes</div><div class="dash-sub">${enMes.length} venta${enMes.length!==1?'s':''}</div></div>
-            <div class="dash-card"><div class="dash-ic"><i class="fas fa-calendar"></i></div>
+            <div class="dash-card" data-tipo="fact" data-per="anio" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-calendar"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(fact(enAnio))}</div>
                 <div class="dash-tit">Este año</div><div class="dash-sub">${enAnio.length} venta${enAnio.length!==1?'s':''}</div></div>
         </div>
+        <div class="fact-panel" id="fact-panel-fact" hidden></div>
 
         <h4 class="dash-sec">📈 Beneficio <small>(facturación − costo)</small></h4>
         <div class="dash-cards">
-            <div class="dash-card fact-card-ben"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
+            <div class="dash-card fact-card-ben" data-tipo="ben" data-per="sem" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(benSem.g)}</div>
                 <div class="dash-tit">Esta semana</div><div class="dash-sub">${benSub(benSem)}</div></div>
-            <div class="dash-card fact-card-ben"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
+            <div class="dash-card fact-card-ben" data-tipo="ben" data-per="mes" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(benMes.g)}</div>
                 <div class="dash-tit">Este mes</div><div class="dash-sub">${benSub(benMes)}</div></div>
-            <div class="dash-card fact-card-ben"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
+            <div class="dash-card fact-card-ben" data-tipo="ben" data-per="anio" onclick="factVerVentas(this)"><div class="dash-ic"><i class="fas fa-arrow-trend-up"></i></div>
                 <div class="dash-val dash-val-sm">${fmtMoney(benAnio.g)}</div>
                 <div class="dash-tit">Este año</div><div class="dash-sub">${benSub(benAnio)}</div></div>
         </div>
+        <div class="fact-panel" id="fact-panel-ben" hidden></div>
 
         <div class="fact-prom">
             <h4>Promedios</h4>
@@ -748,6 +753,43 @@ async function renderFacturacion(){
             <h4>🗓️ Por semana <small>facturación · beneficio</small></h4>
             ${sems.map(s => filaBen(s, etSem)).join('')}
         </div>`;
+}
+
+// Tocar una tarjeta de Facturación o Beneficio despliega las ventas de ese período debajo.
+// Facturación muestra el monto de cada venta; Beneficio, solo la ganancia de cada una.
+let _factListas = { sem: [], mes: [], anio: [] };
+function factVerVentas(card){
+    if (!card) return;
+    const tipo = card.dataset.tipo, per = card.dataset.per;
+    const panel = document.getElementById('fact-panel-' + tipo); if (!panel) return;
+    const yaAbierta = card.classList.contains('fact-card-activa');
+    card.parentElement.querySelectorAll('.fact-card-activa').forEach(c => c.classList.remove('fact-card-activa'));
+    if (yaAbierta) { panel.hidden = true; panel.innerHTML = ''; return; }
+    card.classList.add('fact-card-activa');
+    const vs = _factListas[per] || [];
+    const titulo = { sem: 'esta semana', mes: 'este mes', anio: 'este año' }[per];
+    const fecha = d => String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0');
+    const prods = x => x.items && x.items.length ? x.items.map(it => (it.cantidad > 1 ? it.cantidad + '× ' : '') + it.nombre).join(' · ') : (x.detalle || 'Sin detalle');
+    const cifra = x => {
+        if (tipo === 'fact') return `<b class="fv-monto">${fmtMoney(x.monto)}</b>`;
+        if (!x.medible) return `<span class="fv-sincosto" title="Falta cargar el costo USD de algún producto">sin costo</span>`;
+        return `<b class="fv-ben${x.ganancia < 0 ? ' negativa' : ''}">${fmtMoney(x.ganancia)}</b>`;
+    };
+    const filas = vs.map(x => {
+        const abre = x.web ? ` data-id="${esc(String(x.id))}" onclick="verPedidoWeb(this.dataset.id)" title="Ver la compra"` : '';
+        return `<div class="fv-fila${x.web ? ' fv-web' : ''}"${abre}>`
+            + `<span class="fv-fecha">${fecha(x.fecha)}</span>`
+            + `<span class="fv-info"><span class="fv-cli">${esc(x.cliente || 'Sin nombre')}${x.web ? ' <i class="fas fa-globe" title="Compra web"></i>' : ''}</span><small class="fv-prods">${esc(prods(x))}</small></span>`
+            + cifra(x) + `</div>`;
+    }).join('');
+    panel.innerHTML = `<div class="fact-panel-cab">${tipo === 'fact' ? 'Ventas' : 'Beneficio por venta'} · ${titulo} <small>(${vs.length})</small>`
+        + `<button type="button" class="fact-panel-x" data-tipo="${tipo}" onclick="factCerrarPanel(this.dataset.tipo)" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div>`
+        + (vs.length ? filas : `<div class="fact-prod-vacio">No hay ventas en este período.</div>`);
+    panel.hidden = false;
+}
+function factCerrarPanel(tipo){
+    const c = document.querySelector('.fact-card-activa[data-tipo="' + tipo + '"]');
+    if (c) factVerVentas(c);
 }
 
 // Suma los productos vendidos de un conjunto de ventas (para el desglose por período).

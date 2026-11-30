@@ -1093,3 +1093,26 @@ button.prod-vendidos:active{transform:scale(.96)}
 .rec-estado.est-cancelado{background:rgba(248,81,73,.12);color:#f85149;border-color:rgba(248,81,73,.4);font-weight:700}
 .rec-estado.est-cancelado option{background:var(--neg3);color:#fff}
 .pg-revisar{background:rgba(248,81,73,.14);color:#ff7b72;border:1px solid rgba(248,81,73,.45)}
+/* Tarjetas de facturación/beneficio desplegables: tocar → ventas del período */
+.dash-card.fact-card-activa{border-color:var(--am);box-shadow:0 0 0 1px rgba(255,212,0,.25)}
+.fact-card-ben.fact-card-activa{border-color:#4ade80;box-shadow:0 0 0 1px rgba(74,222,128,.25)}
+.fact-panel{background:var(--neg2);border:1px solid var(--linea);border-radius:14px;padding:12px 16px;margin:-8px 0 20px;animation:factPanelIn .22s ease-out}
+.fact-panel[hidden]{display:none}
+@keyframes factPanelIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fact-panel{animation:none}}
+.fact-panel-cab{display:flex;align-items:center;gap:6px;color:#fff;font-size:.86rem;font-weight:700;margin-bottom:6px}
+.fact-panel-cab small{color:var(--gris);font-weight:500}
+.fact-panel-x{margin-left:auto;background:none;border:0;color:var(--gris);font-size:1rem;cursor:pointer;padding:4px 6px}
+.fact-panel-x:hover{color:#fff}
+.fv-fila{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid rgba(255,255,255,.06);font-size:.84rem}
+.fv-web{cursor:pointer}
+.fv-web:hover{background:rgba(255,212,0,.04)}
+.fv-fecha{color:var(--gris);font-size:.74rem;min-width:40px;font-variant-numeric:tabular-nums}
+.fv-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fv-cli{color:#fff;font-weight:600}
+.fv-cli i{color:var(--gris);font-size:.68rem;margin-left:4px}
+.fv-prods{color:var(--gris2);font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-monto{color:var(--am);font-size:.9rem;white-space:nowrap}
+.fv-ben{color:#4ade80;font-size:.9rem;white-space:nowrap}
+.fv-ben.negativa{color:#f87171}
+.fv-sincosto{color:var(--gris);font-size:.74rem;font-style:italic;white-space:nowrap}
