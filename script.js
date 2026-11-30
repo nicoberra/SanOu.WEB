@@ -1975,11 +1975,22 @@ function featuredCardHTML(p) {
     return `<div class="fd-card" onclick="openModal(${p.id})" style="cursor:pointer">
         <button class="fav-icon-btn${isFav ? ' active' : ''}" data-id="${p.id}" onclick="event.stopPropagation(); toggleFav(${p.id})" title="Guardar en favoritos"><i class="fas fa-heart"></i></button>
         ${mediaBlock}
-        <div class="fd-info">
+        <div class="fd-info pc-compacta">
             <span class="fd-cat">${cat}</span>
             <h3 class="fd-name">${p.name}</h3>
             ${spec}
-            <button class="fd-btn" onclick="event.stopPropagation(); openModal(${p.id})">Ver producto <i class="fas fa-arrow-right"></i></button>
+            <div class="pc-abajo">
+                ${priceHTML(p)}
+                <div class="product-buttons" onclick="event.stopPropagation()">
+                    <button class="btn-add-cart" id="add-fd-${p.id}" onclick="addToCart(${p.id})" >
+                        <i class="fas fa-cart-plus" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar' : 'Agregar al carrito'}
+                    </button>
+                    <button class="btn-quick-buy btn-comprar-ahora" onclick="quickBuy(${p.id})" >
+                        <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
+                    </button>
+                </div>
+                <button class="pc-ver" onclick="event.stopPropagation(); openModal(${p.id})">Ver detalles <i class="fas fa-arrow-right"></i></button>
+            </div>
         </div>
     </div>`;
 }
