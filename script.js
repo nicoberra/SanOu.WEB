@@ -719,10 +719,12 @@ function priceHTML(p) {
            </div>${transferHTML(p)}`;
 }
 
+// Carpetas con "+" (ej. "HHY-500 + Bomba"): en la URL el "+" va como %2B; si no, Vercel lo toma como espacio y la foto da 404.
+function segURL(s) { return String(s).replace(/\+/g, '%2B'); }
 function getImgs(p) {
     if (!p.imgs || p.imgs === 0) return [];
-    const catFolder = p.catFolder || p.category;
-    const folder = p.folder || p.name;
+    const catFolder = segURL(p.catFolder || p.category);
+    const folder = segURL(p.folder || p.name);
     if (Array.isArray(p.imgs)) {
         return p.imgs.map(f => `productos/${catFolder}/${folder}/${f}`);
     }
@@ -869,7 +871,7 @@ function getVideo(p) {
     if (typeof p.video === 'string') return p.video; // URL de YouTube o ruta explícita
     const catFolder = p.catFolder || p.category;
     const folder = p.folder || p.name;
-    return `productos/${catFolder}/${folder}/video.mp4`;
+    return `productos/${segURL(catFolder)}/${segURL(folder)}/video.mp4`;
 }
 
 function buildVideoContent(url) {
@@ -2139,9 +2141,9 @@ function openCatalog() {
     function firstImg(p) {
         const catFolder = p.catFolder || p.category;
         const folder    = p.folder || p.name;
-        if (Array.isArray(p.imgs)) return base + `productos/${catFolder}/${folder}/${p.imgs[0]}`;
+        if (Array.isArray(p.imgs)) return base + `productos/${segURL(catFolder)}/${segURL(folder)}/${p.imgs[0]}`;
         const ext = p.ext || 'jpg';
-        return base + `productos/${catFolder}/${folder}/1.${ext}`;
+        return base + `productos/${segURL(catFolder)}/${segURL(folder)}/1.${ext}`;
     }
 
     const catOrder = Object.keys(CAT_NAMES).filter(k => k !== 'otros');   // incluye las categorías agregadas desde el CRM
@@ -2486,7 +2488,7 @@ function sumarCategoriasExtra() {
                 const p = products.find(x => x.category === cat && getImgs(x).length);
                 const src = fija || (p && getImgs(p)[0]);
                 if (src) {
-                    card.style.backgroundImage = `url("${encodeURI(src)}")`;
+                    card.style.backgroundImage = `url("${encodeURI(src).replace(/%252B/g, '%2B')}")`;
                     // Se ve ENTERA (sin recortar) sobre fondo blanco, como las demás tarjetas.
                     card.style.backgroundSize = 'contain';
                     card.style.backgroundRepeat = 'no-repeat';
@@ -2953,7 +2955,7 @@ function injectStructuredData() {
             "brand": { "@type": "Brand", "name": "San Ou" },
             "offers": offer
         };
-        if (imgs.length) prod.image = imgs.map(src => 'https://sanou.com.ar/' + encodeURI(src));
+        if (imgs.length) prod.image = imgs.map(src => 'https://sanou.com.ar/' + encodeURI(src).replace(/%252B/g, '%2B'));
         return prod;
     });
 
