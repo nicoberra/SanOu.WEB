@@ -5640,3 +5640,44 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
     .modal-product .modal-buttons .btn-wa-ficha:hover { background: rgba(37,211,102,.08); border-color: rgba(37,211,102,.55); color: #fff; }
 }
 .modal-product .modal-buttons .btn-wa-ficha:active { transform: scale(.98); }
+
+/* ═══ Categorías de la tienda: al tocar el botón se despliegan como botones (chips) uno al lado del otro,
+   en varias filas, como en el CRM (antes era una lista vertical angosta). */
+.filter-dropdown-wrap { max-width: none; }
+.filter-dropdown-btn { max-width: 340px; }
+.filter-dropdown-btn.open { border-radius: 12px; }
+.filter-dropdown-menu {
+    position: static; display: none;
+    background: none; border: none; box-shadow: none; border-radius: 0; overflow: visible;
+    margin-top: 12px; padding: 0;
+    flex-wrap: wrap; gap: 8px;
+}
+.filter-dropdown-menu.open { display: flex; animation: sanouCatsIn .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes sanouCatsIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.filter-dropdown-menu .filter-option {
+    border: 1px solid rgba(255,255,255,.1); border-radius: 50px;
+    background: var(--black-3); color: #cfcfcf;
+    padding: 10px 18px; font-size: .9rem; font-weight: 700;
+    transition: background .2s ease, color .2s ease, border-color .2s ease, transform .15s ease;
+}
+.filter-dropdown-menu .filter-option:last-child { border-bottom: 1px solid rgba(255,255,255,.1); }
+@media (hover: hover) {
+    .filter-dropdown-menu .filter-option:hover { border-color: rgba(255,215,0,.5); color: #fff; background: rgba(255,215,0,.08); }
+}
+.filter-dropdown-menu .filter-option:active { transform: scale(.97); }
+.filter-dropdown-menu .filter-option.active { background: var(--yellow); color: #0D0D0D; border-color: var(--yellow); font-weight: 800; }
+@media (max-width: 600px) {
+    .filter-dropdown-btn { max-width: 100%; }
+    .filter-dropdown-menu .filter-option { padding: 9px 14px; font-size: .84rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .filter-dropdown-menu.open { animation: none; }
+    .filter-dropdown-menu .filter-option:active { transform: none; }
+}
+/* Contador de productos junto al título: el título usa texto con degradado (background-clip:text) y el contador
+   heredaba ese efecto, por eso se veía un óvalo vacío. Se le devuelve su fondo y su color. */
+.section-title .product-count-badge {
+    -webkit-background-clip: padding-box; background-clip: padding-box;
+    -webkit-text-fill-color: #bdbdbd; color: #bdbdbd;
+    font-family: 'Inter', sans-serif; letter-spacing: 0; text-transform: none;
+}
