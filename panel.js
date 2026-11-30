@@ -2128,6 +2128,24 @@ function encActualizar(){
         pop.style.transformOrigin = x + '% ' + y + '%';
         pop.style.transform = 'scale(' + e + ')';
     }
+    encAcomodarVista(x, y, e);
+}
+// La herramienta agrandada sobresale del marco: deja lugar arriba y a los costados (y achica el marco
+// si no entra) para que siempre se vea ENTERA en la vista previa, también en el celu.
+function encAcomodarVista(x, y, e){
+    const prev = document.querySelector('.enc-preview'), marco = document.getElementById('encMarco');
+    if(!prev || !marco) return;
+    const disp = Math.max(160, prev.parentElement.clientWidth - 8);          // ancho disponible
+    const extra = Math.max(0, e - 1);
+    const izq = x / 100 * extra, der = (1 - x / 100) * extra;               // cuánto sale a cada lado (en anchos del marco)
+    const W = Math.min(300, Math.floor((disp - 16) / (1 + izq + der)));      // marco + lo que sale a cada lado
+    const H = W * 27 / 26;
+    marco.style.maxWidth = W + 'px';
+    const pi = Math.ceil(W * izq) + 8, pd = Math.ceil(W * der) + 8;
+    const sobra = Math.max(0, (disp - pi - pd - W) / 2);                      // centra el conjunto
+    prev.style.padding = Math.max(34, Math.ceil(H * y / 100 * extra) + 26) + 'px ' + Math.floor(pd + sobra) + 'px 0 ' + Math.floor(pi + sobra) + 'px';
+    const linea = prev.querySelector('.enc-linea');
+    if (linea) { linea.style.maxWidth = (W + 40) + 'px'; linea.style.margin = '0 auto'; }
 }
 function encReset(){
     document.getElementById('encX').value = 50;
