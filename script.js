@@ -124,20 +124,11 @@ function _geoVisita() {
         };
         // Si tarda más de 2s, mandamos la visita igual (sin geo).
         setTimeout(() => done({}), 2000);
-        fetch('https://ipwho.is/?fields=success,country,region,city')
-            .then(r => r.json())
-            .then(d => {
-                if (d && d.success !== false && (d.country || d.city))
-                    done({ pais: d.country || '', region: d.region || '', ciudad: d.city || '' });
-                else throw 0;
-            })
-            .catch(() => {
-                // Fallback: geojs
-                fetch('https://get.geojs.io/v1/ip/geo.json')
-                    .then(r => r.json())
-                    .then(d => done({ pais: d.country || '', region: d.region || '', ciudad: d.city || '' }))
-                    .catch(() => done({}));
-            });
+        // Propio (Vercel, /api/geo): sin servicios de terceros (ipwho.is/geojs los bloqueaba McAfee WebAdvisor).
+        fetch('/api/geo', { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : {})
+            .then(d => done(d && (d.pais || d.ciudad) ? { pais: d.pais || '', region: d.region || '', ciudad: d.ciudad || '' } : {}))
+            .catch(() => done({}));
     });
 }
 // Carrito abandonado: si se va con productos y no compró en esta sesión, lo registramos una vez.
