@@ -1047,17 +1047,24 @@ function mostrarTodosProductos() {
 // ─── FICHA DE PRODUCTO: "Cómo comprar" y "Combinalo con" (19/11/2026) ───────────────
 // Datos reales de envios.html: pagos, zonas de envío con precio fijo, retiro en el depósito y garantía de fábrica.
 // No se promete fecha exacta de entrega (depende del transporte).
+// Garantía (pedido de Nicolás, 03/12/2026): solo por desperfectos de fábrica; el mal uso no tiene cambio ni reembolso.
+// Si la ficha ya trae su propia característica "Garantía" (ej. un producto sin garantía), manda esa.
+const GARANTIA_TXT = 'Cubre únicamente desperfectos de fábrica. No cubre daños por mal uso, golpes, sobrecarga o uso distinto al previsto: en esos casos no corresponde cambio ni reembolso.';
+function garantiaHTML(p) {
+    if ((p.allSpecs || p.specs || []).some(s => /^garant/i.test(s.l))) return '';
+    return `<p class="mf-garantia"><i class="fas fa-shield-halved" aria-hidden="true"></i><span><b>Garantía de fábrica.</b> ${GARANTIA_TXT}</span></p>`;
+}
 function compraInfoHTML(p) {
     return `<div class="compra-info" aria-label="Cómo comprar">
         <div class="ci-row"><i class="fas fa-credit-card" aria-hidden="true"></i><div><b>Pagá como quieras</b><span>Mercado Pago: tarjeta, débito, cuotas o dinero en cuenta · Transferencia con precio especial</span></div></div>
         <div class="ci-row"><i class="fas fa-truck" aria-hidden="true"></i><div><b>Envíos a todo el país</b><span>CABA $5.500 · GBA desde $7.000 · Interior por Vía Cargo</span></div></div>
         <div class="ci-row"><i class="fas fa-warehouse" aria-hidden="true"></i><div><b>Retiro sin cargo</b><span>En nuestro depósito (Versalles, CABA) · Lunes a viernes de 9 a 17</span></div></div>
-        <div class="ci-row"><i class="fas fa-shield-halved" aria-hidden="true"></i><div><b>Garantía de fábrica</b><span>Importador directo · <a href="envios.html" target="_blank" rel="noopener">Envíos y garantía</a></span></div></div>
+        <div class="ci-row"><i class="fas fa-shield-halved" aria-hidden="true"></i><div><b>Garantía por desperfectos de fábrica</b><span>No cubre mal uso (sin cambio ni reembolso) · <a href="envios.html" target="_blank" rel="noopener">Envíos y garantía</a></span></div></div>
     </div>`;
 }
 // Complementos REALES, solo cuando la ficha lo confirma (cilindros: "bomba recomendada"; HHM-60: no incluye bomba;
-// juego de matrices y pernos del HHK-8; cuchillas de la HHG-22; conformadores de 4 mm para la HHY-70A).
-const SANOU_COMBOS = { 19: [13], 20: [13], 21: [13], 22: [13], 23: [13], 33: [13], 13: [19, 22], 16: [56, 62], 8: [55], 1: [54] };
+// CH-70: bomba externa no incluida; juego de matrices y pernos del HHK-8; cuchillas de la HHG-22; conformadores de 4 mm para la HHY-70A).
+const SANOU_COMBOS = { 19: [13], 20: [13], 21: [13], 22: [13], 23: [13], 33: [13], 87: [13], 13: [19, 22], 16: [56, 62], 8: [55], 1: [54] };
 function combosHTML(p) {
     const ids = (SANOU_COMBOS[p.id] || []).filter(id => products.some(x => x.id === id && x.price > 0));
     if (!ids.length || !(p.price > 0)) return '';
@@ -1140,6 +1147,7 @@ function openModal(id) {
                         <p class="modal-desc">${p.desc}</p>
                         ${p.instagram ? `<a class="btn-ig-video" href="${p.instagram}" target="_blank" rel="noopener"><i class="fab fa-instagram"></i> Ver video en Instagram</a>` : ''}
                         <div class="specs-table modal-specs">${specsRows(p.allSpecs || p.specs)}</div>
+                        ${garantiaHTML(p)}
                     </div>
                 </details>
                 ${incluyeTexto(p) ? `<details class="mf-acc"><summary><i class="fas fa-box-open" aria-hidden="true"></i> Qué incluye</summary><div class="mf-acc-cuerpo"><p class="modal-desc">${incluyeTexto(p)}</p></div></details>` : ''}
