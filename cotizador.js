@@ -214,7 +214,7 @@ function agregarItem(valor) {
 
 function quitarItem(uid) {
     items = items.filter(i => i.uid !== uid);
-    renderItems();
+    renderItems(); renderSelector();
 }
 
 function cambiarCantidad(uid, val) {
@@ -279,40 +279,58 @@ function cambiarTipo(uid, tipo) {
     renderItems();
 }
 
-// ─── RENDER: selector de productos agrupado por categoría ────────
+// ─── RENDER: selector de productos (buscador + categorías, igual que en el CRM) ───
+// Tocar una categoría muestra todos sus productos; el buscador busca en todas.
+let pkCat = '';
+function pkCategoria(k) { pkCat = pkCat === k ? '' : k; renderSelector(); }
+function pkAgregar(v) { agregarItem(v); renderSelector(); }
+const pkNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function renderSelector() {
-    const sel = document.getElementById('selectorProducto');
-    if (!sel) return;
+    const cont = document.getElementById('pkLista'), catsEl = document.getElementById('pkCats');
+    if (!cont || !catsEl) return;
+    const q = pkNorm((document.getElementById('pkBuscar') || {}).value || '').trim();
+    // Arma [{k, nombre, prods:[{v, nombre, info, aviso}]}] según el modo.
+    let grupos = [];
     if (modo === 'mayorista') {
         if (!_may.length) {
-            sel.innerHTML = '<option value="">Cargando lista mayorista…</option>';
-            cargarMayorista().then(renderSelector).catch(() => { sel.innerHTML = '<option value="">No se pudo cargar la lista mayorista (tocá para reintentar)</option>'; sel.onfocus = () => { sel.onfocus = null; renderSelector(); }; });
+            catsEl.innerHTML = '';
+            cont.innerHTML = '<div class="pk-vacio">Cargando lista mayorista…</div>';
+            cargarMayorista().then(renderSelector).catch(() => { cont.innerHTML = '<div class="pk-vacio">No se pudo cargar la lista mayorista. <button type="button" class="aviso-reintentar" onclick="renderSelector()">Reintentar</button></div>'; });
             return;
         }
-        let html = '<option value="">+ Agregar producto mayorista…</option>', abierto = false;
+        let g = null;
         _may.forEach(r => {
-            if (r.tipo === 'cat') { if (abierto) html += '</optgroup>'; html += `<optgroup label="${esc(r.producto)}">`; abierto = true; return; }
+            if (r.tipo === 'cat') { g = { k: 'm' + r.row, nombre: r.producto, prods: [] }; grupos.push(g); return; }
+            if (!g) { g = { k: 'm0', nombre: 'Productos', prods: [] }; grupos.push(g); }
             const pMay = numMay(r.mayorista), pUni = numMay(r.unitario), min = numMay(r.minimo);
-            const info = pMay > 0 && min > 0 ? ` — mín. ${min} · mayorista ${money(pMay)} · unitario ${pUni ? money(pUni) : '-'}` : ` — solo unitario ${money(pUni || pMay)}`;
-            html += `<option value="${esc(r.row)}">${esc(r.producto)}${info}${sinStockMay(r.nota) ? ' ⛔ SIN STOCK' : ''}</option>`;
+            g.prods.push({ v: String(r.row), nombre: r.producto,
+                info: pMay > 0 && min > 0 ? `mín. ${min} · may. ${money(pMay)} · unit. ${pUni ? money(pUni) : '-'}` : `solo unitario ${money(pUni || pMay)}`,
+                aviso: sinStockMay(r.nota) ? 'SIN STOCK' : '' });
         });
-        if (abierto) html += '</optgroup>';
-        sel.innerHTML = html;
-        return;
+    } else {
+        grupos = Object.keys(CAT_NAMES).map(cat => ({ k: cat, nombre: CAT_NAMES[cat],
+            prods: products.filter(p => p.category === cat).map(p => ({ v: String(p.id), nombre: p.name,
+                info: p.price > 0 ? money(p.price) : 'sin precio', aviso: p.inStock === false ? 'Reserva 20 días' : '' })) }));
     }
-    let html = '<option value="">+ Agregar producto…</option>';
-    Object.keys(CAT_NAMES).forEach(cat => {
-        const lista = products.filter(p => p.category === cat);
-        if (!lista.length) return;
-        html += `<optgroup label="${CAT_NAMES[cat]}">`;
-        lista.forEach(p => {
-            const precio = p.price > 0 ? ' — ' + money(p.price) : ' — (sin precio)';
-            const sinStock = p.inStock === false ? ' ⏳ RESERVA 20 DÍAS' : '';
-            html += `<option value="${p.id}">${p.name}${precio}${sinStock}</option>`;
-        });
-        html += '</optgroup>';
-    });
-    sel.innerHTML = html;
+    grupos = grupos.filter(g => g.prods.length);
+    if (pkCat && !grupos.some(g => g.k === pkCat)) pkCat = '';
+    catsEl.innerHTML = grupos.map(g => `<button type="button" role="tab" aria-selected="${g.k === pkCat}" class="pk-cat${g.k === pkCat ? ' active' : ''}" data-k="${esc(g.k)}" onclick="pkCategoria(this.dataset.k)">${esc(g.nombre)} <small>${g.prods.length}</small></button>`).join('');
+    const yaEsta = v => items.some(i => modo === 'mayorista' ? i.clave === v : String(i.id) === v);
+    const fila = p => `<button type="button" class="pk-prod${yaEsta(p.v) ? ' agregado' : ''}" data-v="${esc(p.v)}" onclick="pkAgregar(this.dataset.v)">`
+        + `<span class="pk-nom">${esc(p.nombre)}${p.aviso ? ` <em>${esc(p.aviso)}</em>` : ''}</span>`
+        + `<span class="pk-info">${esc(p.info)}</span><i class="pk-mas" aria-hidden="true">${yaEsta(p.v) ? '✓' : '+'}</i></button>`;
+    if (q) {
+        const pals = q.split(/\s+/);
+        const html = grupos.map(g => {
+            const ps = g.prods.filter(p => { const t = pkNorm(p.nombre + ' ' + g.nombre); return pals.every(w => t.includes(w)); });
+            return ps.length ? `<div class="pk-grupo">${esc(g.nombre)}</div>` + ps.map(fila).join('') : '';
+        }).join('');
+        cont.innerHTML = html || '<div class="pk-vacio">No hay productos con esa búsqueda.</div>';
+    } else if (pkCat) {
+        cont.innerHTML = grupos.find(g => g.k === pkCat).prods.map(fila).join('');
+    } else {
+        cont.innerHTML = '<div class="pk-vacio">Elegí una categoría o buscá un producto.</div>';
+    }
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 

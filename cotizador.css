@@ -419,3 +419,29 @@ body.exportando .cot-tabla .solo-pdf.tipo-mayorista, body.exportando .cot-tabla 
     body.modo-may:not(.exportando) td.col-min, body.modo-may:not(.exportando) td.col-tipo { display: flex !important; width: 100%; }
     body.modo-may:not(.exportando) .cot-tabla .col-tipo select { width: 130px; flex-shrink: 0; }
 }
+
+/* Selector de productos: buscador + categorías (como el del CRM) */
+.pk .pk-buscar{font-size:16px}
+.pk-cats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.pk-cat{background:#2a2a2a;color:#ddd;border:1px solid #3d3d3d;border-radius:999px;padding:7px 12px;font:600 .8rem Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,transform .12s cubic-bezier(.25,.46,.45,.94)}
+.pk-cat small{display:inline;color:#888;font-size:.72rem;font-weight:500;margin:0 0 0 2px}
+.pk-cat:hover{border-color:#666}
+.pk-cat:active{transform:scale(.96)}
+.pk-cat.active{background:var(--amarillo);border-color:var(--amarillo);color:var(--negro)}
+.pk-cat.active small{color:#5a4b00}
+.pk-cat:focus-visible,.pk-prod:focus-visible{outline:2px solid var(--amarillo);outline-offset:2px}
+.pk-lista{max-height:340px;overflow-y:auto;border-radius:10px;-webkit-overflow-scrolling:touch}
+.pk-lista:not(:empty){border:1px solid #333;background:#222}
+.pk-grupo{position:sticky;top:0;background:#1d1d1d;color:var(--amarillo);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:6px 12px;z-index:1}
+.pk-prod{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2e2e2e;color:#fff;padding:10px 12px;font:inherit;cursor:pointer}
+.pk-prod:first-child,.pk-grupo+.pk-prod{border-top:0}
+.pk-prod:hover{background:rgba(255,215,0,.06)}
+.pk-prod:active{background:rgba(255,215,0,.12)}
+.pk-nom{flex:1;min-width:0;font-size:.85rem;font-weight:600;line-height:1.25}
+.pk-nom em{font-style:normal;font-size:.66rem;font-weight:700;color:#ffb35c;margin-left:4px;white-space:nowrap}
+.pk-info{color:#aaa;font-size:.76rem;white-space:nowrap}
+.pk-mas{font-style:normal;width:26px;height:26px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;background:var(--amarillo);color:var(--negro);font-weight:800}
+.pk-prod.agregado .pk-mas{background:#2e6b3f;color:#fff}
+.pk-vacio{color:#888;font-size:.8rem;padding:12px}
+@media (max-width:780px){.pk-prod{flex-wrap:wrap}.pk-info{order:3;width:100%;padding-right:36px}.pk-mas{order:2}}
+@media (prefers-reduced-motion:reduce){.pk-cat{transition:none}}

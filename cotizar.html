@@ -7,7 +7,7 @@
     <title>Cotización — San Ou</title>
     <link rel="icon" type="image/png" href="tuerca-icon.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="cotizador.css?v=20261016c">
+    <link rel="stylesheet" href="cotizador.css?v=20261202a">
     <!-- Oculta el contenido antes de que cargue el JS (evita que se vea un instante) -->
     <style>body.bloqueado .cot-panel, body.bloqueado .cot-hoja { display: none !important; }</style>
 </head>
@@ -44,7 +44,11 @@
 
         <div class="cot-campo">
             <label>Agregar producto</label>
-            <select id="selectorProducto" onchange="agregarItem(this.value); this.value='';"></select>
+            <div class="pk" id="selectorProducto">
+                <input type="search" id="pkBuscar" class="pk-buscar" placeholder="Buscar producto…" autocomplete="off" oninput="renderSelector()" aria-label="Buscar producto">
+                <div class="pk-cats" id="pkCats" role="tablist" aria-label="Categorías"></div>
+                <div class="pk-lista" id="pkLista"></div>
+            </div>
             <small id="avisoPrecios" role="status"><span class="aviso-skel" aria-label="Cargando precios"></span></small>
         </div>
 
@@ -209,6 +213,6 @@
 <script src="catalogo-extra.js"></script>
 <script src="catalogo-fuente.js"></script>
 <script src="script.js"></script>
-<script src="cotizador.js?v=20261023a"></script>
+<script src="cotizador.js?v=20261202a"></script>
 </body>
 </html>
