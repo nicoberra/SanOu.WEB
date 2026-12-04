@@ -2864,6 +2864,22 @@ function estPed(e){ return e === 'Cobrado' ? 'Entregado' : (e || 'Pendiente'); }
 
 // ── Pedidos: los que cargás vos y los que entran por la web (checkout) ──
 let pedTab = 'manual';
+// Filtro por período (Todos / Hoy / Semana / Mes / Año). La semana arranca el lunes.
+let pedPeriodo = (() => { try { return localStorage.getItem('sanou_ped_periodo') || 'todos'; } catch (e) { return 'todos'; } })();
+const PED_PERIODOS = [['todos', 'Todos'], ['dia', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']];
+function inicioPeriodo(k){
+    const h = new Date(); h.setHours(0, 0, 0, 0);
+    if (k === 'dia') return h;
+    if (k === 'semana') { h.setDate(h.getDate() - ((h.getDay() + 6) % 7)); return h; }
+    if (k === 'mes') return new Date(h.getFullYear(), h.getMonth(), 1);
+    if (k === 'anio') return new Date(h.getFullYear(), 0, 1);
+    return null;
+}
+function pintarPeriodosPed(){
+    const c = document.getElementById('pedPeriodos'); if (!c) return;
+    c.innerHTML = PED_PERIODOS.map(([k, t]) => `<button type="button" class="ped-per${pedPeriodo === k ? ' on' : ''}" aria-pressed="${pedPeriodo === k}" onclick="cambiarPeriodoPed('${k}')">${t}</button>`).join('');
+}
+function cambiarPeriodoPed(k){ pedPeriodo = k; try { localStorage.setItem('sanou_ped_periodo', k); } catch (e) {} pintarPeriodosPed(); filtrarPedidos(); }
 const esPedWeb = p => String(p.origen || '') === 'web';
 const _wVisto = () => { try { return parseInt(localStorage.getItem('sanou_web_visto') || '0', 10); } catch (e) { return 0; } };
 const tsPed = p => (parseFechaCRM(p.fecha)?.getTime() || 0);
@@ -2888,8 +2904,9 @@ async function renderPedidos(){
             <button class="panel-btn-add" id="pedAdd" onclick="abrirFormPedido()"><i class="fas fa-plus"></i> Nuevo pedido</button>
             <button class="panel-btn-add ped-noti" id="pedNoti" style="display:none" onclick="activarNotificaciones()"></button>
         </div>
+        <div class="ped-periodos" id="pedPeriodos" role="group" aria-label="Filtrar pedidos por período"></div>
         <div class="panel-lista" id="listaPed">${pedidos.length ? '' : skel()}</div>`;
-    pintarTabsPed();
+    pintarTabsPed(); pintarPeriodosPed();
     if (pedTab === 'web') setTimeout(marcarWebVistos, 1500);
     if (pedidos.length) filtrarPedidos();              // instantáneo desde caché/memoria
     // Costos + dólar en segundo plano: al llegar, repintar con la ganancia.
@@ -3153,12 +3170,15 @@ function msgPedido(p){
 }
 function filtrarPedidos(){
     const q=(document.getElementById('buscarPed').value||'').toLowerCase().trim();
-    const base = pedidos.filter(p => pedTab === 'web' ? esPedWeb(p) : !esPedWeb(p));
+    const desde = inicioPeriodo(pedPeriodo);
+    // Fechas "AAAA-MM-DD" sin hora: se toman como día local (no UTC), si no un pedido de hoy cae en ayer.
+    const tsLocal = p => { const m = String(p.fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : tsPed(p); };
+    const base = pedidos.filter(p => (pedTab === 'web' ? esPedWeb(p) : !esPedWeb(p)) && (!desde || tsLocal(p) >= desde.getTime()));
     pintarPedidos(!q?base:base.filter(p=>coincideBusq(p.cliente+' '+p.detalle+' '+p.telefono+' '+p.estado+' '+p.id+' '+(p.email||'')+' '+(p.dni||'')+' '+(p.direccion||''), q)));
 }
 function pintarPedidos(lista){
     const cont=document.getElementById('listaPed'); if(!cont) return;
-    if(!lista.length){ const qP=(document.getElementById('buscarPed')||{}).value; cont.innerHTML = qP ? vacio('fa-magnifying-glass','Sin resultados','Probá con otro cliente, producto o estado.') : pedTab==='web' ? vacio('fa-globe','Todavía no hay compras web','Cuando alguien compre en sanou.com.ar (Mercado Pago o transferencia) aparece acá con todos los datos.') : vacio('fa-cart-shopping','Todavía no hay pedidos','Cargá un pedido para seguir la entrega, el cobro y la ganancia.','<i class="fas fa-plus"></i> Nuevo pedido','abrirFormPedido()'); return; }
+    if(!lista.length){ const qP=(document.getElementById('buscarPed')||{}).value; cont.innerHTML = qP ? vacio('fa-magnifying-glass','Sin resultados','Probá con otro cliente, producto o estado.') : pedPeriodo!=='todos' ? vacio('fa-calendar-day','No hay pedidos en este período','Elegí otro período o tocá "Todos".') : pedTab==='web' ? vacio('fa-globe','Todavía no hay compras web','Cuando alguien compre en sanou.com.ar (Mercado Pago o transferencia) aparece acá con todos los datos.') : vacio('fa-cart-shopping','Todavía no hay pedidos','Cargá un pedido para seguir la entrega, el cobro y la ganancia.','<i class="fas fa-plus"></i> Nuevo pedido','abrirFormPedido()'); return; }
     // Pendientes siempre arriba y, dentro de cada grupo, por fecha: el más reciente
     // primero y el más antiguo al final.
     lista = [...lista].sort((a,b)=>{

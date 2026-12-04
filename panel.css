@@ -1167,3 +1167,10 @@ button.prod-vendidos:active{transform:scale(.96)}
 .consig-prod{font-size:.85rem;color:#fff;line-height:1.3}
 .consig-tiene{text-align:center;font-weight:700;color:#7cc4ff}
 .consig-fila input{width:100%;padding:8px 6px;text-align:center}
+/* Pedidos: filtro por período (Todos / Hoy / Semana / Mes / Año) */
+.ped-periodos{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}
+.ped-per{flex:1;min-width:64px;background:var(--neg2);border:1px solid var(--linea);color:var(--gris2);font:inherit;font-weight:700;font-size:.85rem;padding:9px 12px;border-radius:999px;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.ped-per:hover{border-color:var(--am);color:var(--am)}
+.ped-per.on{background:var(--am);border-color:var(--am);color:var(--neg)}
+.ped-per:focus-visible{outline:2px solid var(--am);outline-offset:2px}
+@media (min-width:900px){.ped-per{flex:0 0 auto;min-width:96px}}
