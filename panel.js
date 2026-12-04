@@ -474,7 +474,7 @@ function pintarCotizaciones(lista) {
             </div>
             <div class="rec-acciones">
                 ${reabrible ? `<button class="cli-btn cli-verpdf" onclick="verPresupuestoWeb('${c.id}')"><i class="fas fa-file-arrow-down"></i> Ver PDF</button>` : ''}
-                <button class="cli-btn cli-topedido" onclick="pasarCotizacionAPedido('${c.id}')"><i class="fas fa-box"></i> A pedido</button>
+                <button class="cli-btn cli-topedido" onclick="pasarCotizacionAPedido('${c.id}')"><i class="fas fa-box"></i> Pasar a pedido</button>
                 ${wa ? `<a class="cli-btn cli-wa" href="${wa}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>` : ''}
                 <button class="cli-btn cli-del" onclick="borrarCotizacion('${c.id}')"><i class="fas fa-trash"></i></button>
             </div>
@@ -1088,7 +1088,8 @@ function pasarCotizacionAPedido(id){
     const x = cotizaciones.find(c => c.id === id); if(!x) return;
     const tel = x.telefono || telDeCliente(x.cliente) || '';
     cerrarModal();
-    setTimeout(()=>abrirFormPedido(null, { cliente:x.cliente, telefono:tel, detalle:x.detalle, monto:x.monto }), 200);
+    // _cotId: al guardar el pedido, esta cotización se borra (pasa a ser pedido, pedido de Nicolás 03/12/2026).
+    setTimeout(()=>abrirFormPedido(null, { cliente:x.cliente, telefono:tel, detalle:x.detalle, monto:x.monto, clienteid:x.clienteid||'', _cotId:x.id }), 200);
 }
 
 // Abrir el form de pedido con el cliente precargado (desde la ficha).
@@ -3193,6 +3194,7 @@ function renderPedidoItems(){
     actualizarDescuento();
 }
 let pedidoMontoManual = false;
+let pedidoDesdeCot = null;   // cotización que se está pasando a pedido (se borra al guardar)
 function montoEditadoManual(){
     pedidoMontoManual = true;
     const inp=document.getElementById('pdMontoInput'); if(!inp) return;
@@ -3238,8 +3240,10 @@ function abrirFormPedido(id, prefill){
         const p = id?pedidos.find(x=>x.id===id):(prefill||{});
         pedidoItems = parseDetalle(p.detalle);
         pedidoMontoManual = !!(id && p.monto);   // al editar, respetar el total guardado (puede tener descuento)
+        pedidoDesdeCot = (!id && prefill && prefill._cotId) ? prefill : null;
+        if (pedidoDesdeCot && p.monto) pedidoMontoManual = true;   // respetar el total cotizado (puede tener descuento)
         const conEnvio=(p.envio==='Sí'), envCobr=(p.enviocobrado==='Sí');
-        document.getElementById('modalTitulo').textContent = id?'Editar pedido':'Nuevo pedido';
+        document.getElementById('modalTitulo').textContent = id?'Editar pedido':(pedidoDesdeCot?'Pasar presupuesto a pedido':'Nuevo pedido');
         document.getElementById('modalBody').innerHTML = `
             <form class="panel-form" onsubmit="guardarPedido(event,'${id||''}')">
                 <label>Cliente</label>
@@ -3260,7 +3264,7 @@ function abrirFormPedido(id, prefill){
                 <button type="button" class="pd-add-prod" onclick="abrirPicker()"><i class="fas fa-plus"></i> Agregar productos</button>
                 <div class="pd-monto-row"><span>Subtotal productos</span><b id="pdMontoTxt">$0</b></div>
                 <label class="pd-total">Total a cobrar <small>(editá si hacés un descuento)</small>
-                    <input type="text" id="pdMontoInput" inputmode="numeric" placeholder="$0" oninput="montoEditadoManual()" value="${id&&p.monto?montoTxt(p.monto):''}">
+                    <input type="text" id="pdMontoInput" inputmode="numeric" placeholder="$0" oninput="montoEditadoManual()" value="${(id||pedidoDesdeCot)&&p.monto?montoTxt(Math.round(numAR(p.monto))):''}">
                 </label>
                 <div id="pdDescuento" class="pd-desc"></div>
                 <div class="pd-envio">
@@ -3338,13 +3342,23 @@ async function guardarPedido(e,id){
     const envMonto = envCobr==='Sí' ? String(val('pdEnvioMonto').replace(/[^\d]/g,'')) : '';
     const datos={ cliente:clienteNombre, fecha:val('pdFecha'), telefono:clienteTel, detalle, monto:String(monto), estado:val('pdEstado'), notas:val('pdNotas'), envio, enviocobrado:envCobr, enviomonto:envMonto };
     // ID permanente del cliente: ata el pedido al cliente aunque después cambie nombre/teléfono.
+    if (!clienteId && pedidoDesdeCot && pedidoDesdeCot.clienteid && norm(pedidoDesdeCot.cliente)===norm(clienteNombre)) clienteId = pedidoDesdeCot.clienteid;
     if (clienteId) datos.clienteid = clienteId;
+    const cotOrigen = (!id && pedidoDesdeCot) ? pedidoDesdeCot._cotId : '';
     try {
         let pedGuardado;
         if(id){ await crmW({action:'update',tab:'Pedidos',id,...datos}); const c=pedidos.find(x=>x.id===id); if(c)Object.assign(c,datos); pedGuardado=c||{id,...datos}; }
         else { const r=await crmW({action:'add',tab:'Pedidos',...datos}); pedGuardado={id:(r&&r.id)||'tmp'+Date.now(),fecha:'',...datos}; pedidos.unshift(pedGuardado); }
         // Si el pedido queda Entregado, borrar el presupuesto de ese cliente (venta concretada).
         if (estPed(datos.estado)==='Entregado') { try { await borrarCotizacionesDeCliente(pedGuardado); } catch(e){} }
+        // Venía de una cotización: ya es pedido, así que deja de figurar como cotización.
+        if (cotOrigen) {
+            cotizaciones = cotizaciones.filter(c => String(c.id) !== String(cotOrigen));
+            cacheSet('cotizaciones', cotizaciones);
+            if (document.getElementById('listaCot')) pintarCotizaciones(cotizaciones);
+            try { await crmW({ action:'delete', tab:'Cotizaciones', id:cotOrigen }); } catch(e){}
+            pedidoDesdeCot = null;
+        }
         cerrarModal(); if(seccionActual==='pedidos') filtrarPedidos();
     } catch(err){ btn.disabled=false; btn.textContent='Guardar'; alert('No se pudo guardar. Reintentá.'); }
 }

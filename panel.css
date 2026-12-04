@@ -1116,3 +1116,16 @@ button.prod-vendidos:active{transform:scale(.96)}
 .fv-ben{color:#4ade80;font-size:.9rem;white-space:nowrap}
 .fv-ben.negativa{color:#f87171}
 .fv-sincosto{color:var(--gris);font-size:.74rem;font-style:italic;white-space:nowrap}
+
+/* Botón "Página web" (pedido de Nicolás 03/12/2026): en el celu arriba al lado de Salir; en la compu, al final del menú */
+.panel-top{grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px}
+.panel-top .panel-logo{max-width:100%;object-fit:contain}
+.panel-top-der{display:flex;align-items:center;gap:8px;justify-self:end}
+.panel-web{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 13px;border-radius:10px;background:var(--neg3);
+    color:var(--am);font-size:.85rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:background-color .18s ease,transform .12s ease}
+.panel-web:hover{background:#333}
+.panel-web:active{transform:scale(.96)}
+.panel-nav-web{text-decoration:none}
+@media (min-width:900px){ .panel-web{display:none} .panel-nav-web{margin-top:10px;border-top:1px solid var(--linea)!important;padding-top:14px} }
+@media (max-width:899px){ .panel-top{padding-left:14px;padding-right:14px} .panel-web{padding:0 11px;font-size:.82rem} }
+@media (max-width:360px){ .panel-web{padding:0 9px;gap:5px;font-size:.78rem} }
