@@ -1059,6 +1059,10 @@
     <script src="catalogo-extra.js"></script>
     <script src="catalogo-fuente.js"></script>
     <script src="utm.js?v=20261104a"></script>
+    <script>
+    /* Mascota navideña: del 1/12 al 6/1 se muestra Papá Noel; después vuelve sola la de siempre */
+    (function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6)){document.querySelectorAll('img[src="mascota.webp"]').forEach(function(i){i.src='mascota-navidad.webp';i.alt='Mascota San Ou de Papá Noel';});}})();
+    </script>
     <script src="script.js?v=20261203a"></script>
     <script src="mejoras-ui.js"></script>
     <script src="crimp-story.js" defer></script>
