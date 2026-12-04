@@ -137,6 +137,17 @@ test('doble clic / reintento con el mismo cid NO duplica', () => {
   igual(a.id, 'cabc123xyz'); igual(b.id, 'cabc123xyz'); igual(filasDe(env, 'Cotizaciones'), 1);
 });
 
+test('cliente mayorista: el CRM lo marca y lo guarda; la web no puede marcarse sola', () => {
+  const env = entorno();
+  const id = env.llamar({ action: 'add', tab: 'Clientes', nombre: 'Santi', telefono: '1155550001', auth: env.AUTH }).json.id;
+  igual(env.llamar({ action: 'update', tab: 'Clientes', id, tipo: 'Mayorista', auth: env.AUTH }).json.ok, true);
+  const fila = env.llamar({ action: 'list', tab: 'Clientes', auth: env.AUTH }).json.rows.find(r => r.id === id);
+  igual(fila.tipo, 'Mayorista');
+  env.llamar({ action: 'add', tab: 'Clientes', nombre: 'Pícaro', telefono: '1155550002', tipo: 'Mayorista' });
+  const otra = env.llamar({ action: 'list', tab: 'Clientes', auth: env.AUTH }).json.rows.find(r => r.nombre === 'Pícaro');
+  verdad(otra && !otra.tipo, 'alta pública sin tipo');
+});
+
 test('honeypot completo → responde ok pero no guarda nada', () => {
   const env = entorno();
   igual(env.llamar({ action: 'add', tab: 'Clientes', nombre: 'Bot', email: 'bot@x.com', web: 'http://spam' }).json.ok, true);

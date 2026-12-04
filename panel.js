@@ -300,7 +300,7 @@ function pintarDashboard(){
     const factMes    = ventas.filter(x => x.fecha >= iniMes).reduce((s, x) => s + x.monto, 0);
 
     const pend      = pedidos.filter(p => p.estado === 'Pendiente');
-    const porCobrar = pedidos.filter(p => !['Entregado','Cancelado'].includes(estPed(p.estado)));
+    const porCobrar = pedidos.filter(p => !['Entregado','Cancelado','Consignación'].includes(estPed(p.estado)));
     const cobrados  = pedidos.filter(p => estPed(p.estado) === 'Entregado');
     const segPend   = seguimientos.filter(s => s.estado !== 'Hecho');
     const segVenc   = seguimientos.filter(esVencido);
@@ -997,7 +997,7 @@ function pintarClientes(lista) {
         <div class="cli-card" onclick="verCliente('${c.id}')">
             <div class="cli-avatar">${esc(String(c.nombre || '?').charAt(0).toUpperCase())}</div>
             <div class="cli-info">
-                <div class="cli-nombre">${esc(c.nombre) || '(sin nombre)'}<span class="cli-ped-badge${nped ? '' : ' cli-ped-0'}" title="Compras (pedidos) hechas"><i class="fas fa-bag-shopping"></i> ${nped} ${nped === 1 ? 'compra' : 'compras'}</span></div>
+                <div class="cli-nombre">${esc(c.nombre) || '(sin nombre)'}${esMayorista(c) ? '<span class="cli-may-badge" title="Mayorista: mercadería a consignación"><i class="fas fa-handshake"></i> Mayorista</span>' : ''}<span class="cli-ped-badge${nped ? '' : ' cli-ped-0'}" title="Compras (pedidos) hechas"><i class="fas fa-bag-shopping"></i> ${nped} ${nped === 1 ? 'compra' : 'compras'}</span></div>
                 ${sub ? `<div class="cli-sub">${esc(sub)}</div>` : ''}
                 <div class="cli-contacto">
                     ${c.telefono ? `<span><i class="fas fa-phone"></i> ${esc(c.telefono)}</span>` : ''}
@@ -1028,14 +1028,15 @@ async function verCliente(id) {
             ${c.ciudad ? `<div class="ficha-fila"><span>Ciudad</span><b>${esc(c.ciudad)}</b></div>` : ''}
             ${c.direccion ? `<div class="ficha-fila"><span>Dirección</span><b>${esc(c.direccion)}</b></div>` : ''}
             ${c.notas ? `<div class="ficha-fila"><span>Notas</span><b>${esc(c.notas)}</b></div>` : ''}
-            <div class="ficha-origen">${esWeb(c) ? '🌐 Registrado desde la web' : '✍️ Cargado por vos'}</div>
+            <div class="ficha-origen">${esWeb(c) ? '🌐 Registrado desde la web' : '✍️ Cargado por vos'}${esMayorista(c) ? ' · <span class="cli-may-badge"><i class="fas fa-handshake"></i> Mayorista a consignación</span>' : ''}</div>
         </div>
         <div class="ficha-acc">
-            <button class="panel-btn-add" onclick="abrirFormPedidoDesde('${esc(c.nombre)}','${esc(c.telefono)}')"><i class="fas fa-plus"></i> Nuevo pedido</button>
+            <button class="panel-btn-add" onclick="abrirFormPedidoDesde('${esc(c.nombre)}','${esc(c.telefono)}')"><i class="fas fa-plus"></i> ${esMayorista(c) ? 'Dejarle mercadería' : 'Nuevo pedido'}</button>
             ${waLink(c.telefono, `¡Hola ${(c.nombre||'').split(' ')[0]}! Te escribo de San Ou 🔧.`) ? `<a class="cli-btn cli-wa" href="${waLink(c.telefono, `¡Hola ${(c.nombre||'').split(' ')[0]}! Te escribo de San Ou 🔧.`)}" target="_blank" rel="noopener" title="WhatsApp"><i class="fab fa-whatsapp"></i></a>` : ''}
             <button class="cli-btn" onclick="abrirFormCliente('${c.id}')" title="Editar"><i class="fas fa-pen"></i></button>
             <button class="cli-btn cli-del" onclick="cerrarModal(); borrarCliente('${c.id}')" title="Eliminar cliente"><i class="fas fa-trash"></i></button>
         </div>
+        <div id="fichaConsig"></div>
         <h4 class="ficha-tit">Historial</h4>
         <div id="fichaHist" class="ficha-hist">${skel('chico')}</div>`;
     abrirModal();
@@ -1044,6 +1045,7 @@ async function verCliente(id) {
     const n = norm(c.nombre), td = soloDigitos(c.telefono);
     const coincide = x => esDelCliente(x, c.id, n, td);
     const peds = pedidosDeCliente(c.nombre, c.telefono, c.id);
+    pintarConsignacion(c, peds);
     const cots = cotizaciones.filter(coincide);
     const hist = document.getElementById('fichaHist');
     if (!hist) return;
@@ -1066,6 +1068,112 @@ async function verCliente(id) {
             <div><div class="hist-det">${esc(p.detalle) || 'Pedido'}</div><div class="hist-sub">${montoTxt(p.monto)}${p.fecha ? ' · ' + fechaTxt(p.fecha) : ''}</div></div>
             ${badgeEstado(estPed(p.estado))}${btnBorrarHist('Pedidos', p.id)}</div>`).join('');
     cargarComprobantesMini(hist);
+}
+
+// ── Consignación: mercadería que el cliente mayorista tiene en su poder y paga a medida que vende ──
+function itemsConsig(p){ const a = parseDetalle(p.detalle); return a.length ? a : itemsDePedido(p); }
+function pintarConsignacion(c, peds){
+    const box = document.getElementById('fichaConsig'); if (!box) return;
+    const cons = (peds || []).filter(esConsig);
+    if (!cons.length) { box.innerHTML = esMayorista(c) ? '<div class="consig-box consig-vacio"><i class="fas fa-handshake"></i> No tiene mercadería en consignación. Usá <b>Dejarle mercadería</b> para cargarle productos.</div>' : ''; return; }
+    const total = cons.reduce((s, p) => s + numAR(p.monto), 0);
+    box.innerHTML = `<div class="consig-box">
+        <div class="consig-cab"><span><i class="fas fa-handshake"></i> Mercadería en su poder</span><b>${fmtMoney(total)}</b></div>
+        <p class="consig-ayuda">Te la paga a medida que la vende: no figura como deuda. Cuando te pague, tocá <b>Registrar pago</b>.</p>
+        ${cons.map(p => `<div class="consig-ped">
+            <div class="consig-ped-top"><span>${p.fecha ? 'Desde el ' + esc(fechaTxt(p.fecha)) : 'En consignación'}</span><b>${montoTxt(p.monto) || '-'}</b></div>
+            <ul>${itemsConsig(p).map(it => `<li><b>${it.cantidad}×</b> ${esc(it.nombre)}</li>`).join('')}</ul>
+            <div class="consig-ped-acc">
+                <button type="button" class="panel-btn-add" onclick="abrirPagoConsig('${p.id}','${esc(String(c.id))}')"><i class="fas fa-hand-holding-dollar"></i> Registrar pago</button>
+                <button type="button" class="cli-btn" title="Editar" onclick="cerrarModal(); setTimeout(()=>abrirFormPedido('${p.id}'),200)"><i class="fas fa-pen"></i></button>
+            </div></div>`).join('')}
+    </div>`;
+}
+// Valor unitario de cada ítem dentro del total del pedido en consignación (proporcional al precio de lista).
+function valoresConsig(p, items){
+    const monto = numAR(p.monto), lista = items.map(it => precioDe(it.nombre) * it.cantidad), sub = lista.reduce((a, b) => a + b, 0);
+    const qTot = items.reduce((a, it) => a + it.cantidad, 0) || 1;
+    return items.map((it, i) => sub > 0 ? (lista[i] / sub) * monto / it.cantidad : monto / qTot);
+}
+let _pagoConsig = null;
+async function abrirPagoConsig(id, cid){
+    await ensureProductosPrecios();
+    const p = pedidos.find(x => String(x.id) === String(id)); if (!p) return;
+    const items = itemsConsig(p);
+    _pagoConsig = { id, cid, items, unit: valoresConsig(p, items), manual: false };
+    document.getElementById('modalTitulo').textContent = 'Registrar pago de consignación';
+    document.getElementById('modalBody').innerHTML = `
+        <form class="panel-form" onsubmit="guardarPagoConsig(event)">
+            <p class="consig-ayuda">Poné cuántos vendió (y te pagó) de cada producto. Si te devolvió alguno, cargalo en <b>Devolvió</b>. Lo que quede sigue en consignación.</p>
+            <div class="consig-tabla">
+                <div class="consig-fila consig-th"><span>Producto</span><span>Tiene</span><span>Vendió</span><span>Devolvió</span></div>
+                ${items.map((it, i) => `<div class="consig-fila">
+                    <span class="consig-prod">${esc(it.nombre)}</span><span class="consig-tiene">${it.cantidad}</span>
+                    <input type="number" inputmode="numeric" min="0" max="${it.cantidad}" step="1" value="0" id="cv${i}" oninput="calcPagoConsig()" aria-label="Vendidos de ${esc(it.nombre)}">
+                    <input type="number" inputmode="numeric" min="0" max="${it.cantidad}" step="1" value="0" id="cd${i}" oninput="calcPagoConsig()" aria-label="Devueltos de ${esc(it.nombre)}">
+                </div>`).join('')}
+            </div>
+            <div class="panel-form-2">
+                <div><label>Monto que te pagó</label><input type="text" id="cpMonto" inputmode="numeric" placeholder="$0" oninput="_pagoConsig.manual=true"></div>
+                <div><label>Fecha del pago</label><input type="date" id="cpFecha" value="${hoyISO()}"></div>
+            </div>
+            <button type="submit" class="panel-form-submit" id="btnPagoConsig">Guardar</button>
+        </form>`;
+    abrirModal();
+}
+function leerPagoConsig(){
+    return _pagoConsig.items.map((it, i) => {
+        const v = Math.max(0, parseInt(document.getElementById('cv' + i).value, 10) || 0);
+        const d = Math.max(0, parseInt(document.getElementById('cd' + i).value, 10) || 0);
+        return { nombre: it.nombre, tiene: it.cantidad, v, d };
+    });
+}
+function calcPagoConsig(){
+    if (!_pagoConsig || _pagoConsig.manual) return;
+    const t = leerPagoConsig().reduce((s, r, i) => s + r.v * _pagoConsig.unit[i], 0);
+    document.getElementById('cpMonto').value = t ? montoTxt(Math.round(t)) : '';
+}
+async function guardarPagoConsig(e){
+    e.preventDefault();
+    const pc = _pagoConsig; if (!pc) return;
+    const p = pedidos.find(x => String(x.id) === String(pc.id)); if (!p) return;
+    const filas = leerPagoConsig();
+    if (filas.some(r => r.v + r.d > r.tiene)) { alert('En algún producto pusiste más de lo que tiene.'); return; }
+    const vendidos = filas.filter(r => r.v > 0), movidos = filas.some(r => r.v + r.d > 0);
+    if (!movidos) { alert('Poné cuántos vendió o devolvió.'); return; }
+    const cobrado = Math.round(numAR(document.getElementById('cpMonto').value) || 0);
+    if (vendidos.length && !cobrado && !(await confirmar('El monto que te pagó está en $0. ¿Guardar igual?'))) return;
+    const fecha = document.getElementById('cpFecha').value || hoyISO();
+    const det = arr => arr.map(r => r.cant + 'x ' + r.nombre).join(', ');
+    const quedan = filas.filter(r => r.tiene - r.v - r.d > 0).map(r => ({ nombre: r.nombre, cant: r.tiene - r.v - r.d }));
+    const valorMovido = filas.reduce((s, r, i) => s + (r.v + r.d) * pc.unit[i], 0);
+    const notaPrev = p.notas ? p.notas + ' · ' : '';
+    const btn = document.getElementById('btnPagoConsig'); btn.disabled = true; btn.textContent = 'Guardando…';
+    try {
+        if (!quedan.length) {
+            // No le queda nada: el mismo registro pasa a ser la venta (o se cierra si devolvió todo).
+            const cambios = vendidos.length
+                ? { detalle: det(vendidos.map(r => ({ nombre: r.nombre, cant: r.v }))), monto: String(cobrado), estado: 'Entregado', fecha, notas: notaPrev + 'Consignación saldada' }
+                : { estado: 'Cancelado', notas: notaPrev + 'Consignación devuelta' };
+            await crmW({ action: 'update', tab: 'Pedidos', id: p.id, ...cambios });
+            Object.assign(p, cambios);
+        } else {
+            const resto = { detalle: det(quedan), monto: String(Math.max(0, Math.round(numAR(p.monto) - valorMovido))) };
+            if (vendidos.length) {
+                const venta = { cliente: p.cliente, telefono: p.telefono || telDeCliente(p.cliente) || '', fecha, detalle: det(vendidos.map(r => ({ nombre: r.nombre, cant: r.v }))),
+                    monto: String(cobrado), estado: 'Entregado', notas: 'Pago de consignación', envio: 'No', enviocobrado: 'No', enviomonto: '' };
+                if (p.clienteid) venta.clienteid = p.clienteid;
+                const r = await crmW({ action: 'add', tab: 'Pedidos', ...venta });
+                pedidos.unshift({ id: (r && r.id) || 'tmp' + Date.now(), ...venta });
+            }
+            await crmW({ action: 'update', tab: 'Pedidos', id: p.id, ...resto });
+            Object.assign(p, resto);
+        }
+        _pagoConsig = null;
+        cerrarModal();
+        if (seccionActual === 'pedidos') filtrarPedidos();
+        setTimeout(() => verCliente(pc.cid), 220);
+    } catch (err) { btn.disabled = false; btn.textContent = 'Guardar'; alert('No se pudo guardar. Reintentá.'); }
 }
 
 // Borrar un pedido o presupuesto desde el historial de la ficha del cliente.
@@ -1095,7 +1203,8 @@ function pasarCotizacionAPedido(id){
 // Abrir el form de pedido con el cliente precargado (desde la ficha).
 function abrirFormPedidoDesde(nombre, tel) {
     cerrarModal();
-    setTimeout(() => abrirFormPedido(null, { cliente: nombre, telefono: tel }), 200);
+    const c = clientes.find(x => norm(x.nombre) === norm(nombre));
+    setTimeout(() => abrirFormPedido(null, { cliente: nombre, telefono: tel, estado: esMayorista(c) ? 'Consignación' : '' }), 200);
 }
 
 function abrirFormCliente(id) {
@@ -1119,6 +1228,8 @@ function abrirFormCliente(id) {
             </div>
             <label>Dirección</label>
             <input type="text" id="fDireccion" value="${esc(c.direccion)}">
+            <label class="cli-may-check"><input type="checkbox" id="fMayorista" ${esMayorista(c) ? 'checked' : ''}>
+                <span><b>Cliente mayorista (a consignación)</b><small>Le dejás mercadería y te la paga a medida que la vende. Sus pedidos en consignación no aparecen como deuda.</small></span></label>
             <label>Notas</label>
             <textarea id="fNotas" rows="2">${esc(c.notas)}</textarea>
             <button type="submit" class="panel-form-submit" id="btnGuardarCli">Guardar</button>
@@ -1139,7 +1250,8 @@ async function guardarCliente(e, id) {
         empresa:   document.getElementById('fEmpresa').value.trim(),
         ciudad:    document.getElementById('fCiudad').value.trim(),
         direccion: document.getElementById('fDireccion').value.trim(),
-        notas:     document.getElementById('fNotas').value.trim()
+        notas:     document.getElementById('fNotas').value.trim(),
+        tipo:      document.getElementById('fMayorista').checked ? 'Mayorista' : ''
     };
     if (!datos.nombre) return;
     btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2647,7 +2759,15 @@ function clientesSelect(selected){
     let opts = clientes.map(c=>`<option value="${esc(c.nombre)}" ${norm(c.nombre)===norm(sel)?'selected':''}>${esc(c.nombre)}</option>`).join('');
     if (sel && !clientes.some(c=>norm(c.nombre)===norm(sel)))
         opts = `<option value="${esc(sel)}" selected>${esc(sel)}</option>` + opts;
-    return `<select id="pdCliente" onchange="autoTel('pd')"><option value="">— Elegí un cliente —</option>${opts}</select>`;
+    return `<select id="pdCliente" onchange="autoTel('pd');sugerirConsignacion()"><option value="">— Elegí un cliente —</option>${opts}</select>`;
+}
+// Pedido nuevo para un cliente mayorista: el estado sugerido es "Consignación" (se puede cambiar).
+function sugerirConsignacion(){
+    const sel = document.getElementById('pdCliente'), est = document.getElementById('pdEstado');
+    if (!sel || !est || document.getElementById('modalTitulo').textContent !== 'Nuevo pedido') return;
+    const c = clientes.find(x => norm(x.nombre) === norm(sel.value));
+    if (esMayorista(c) && est.value === 'Pendiente') est.value = 'Consignación';
+    else if (!esMayorista(c) && est.value === 'Consignación') est.value = 'Pendiente';
 }
 function telDeCliente(nombre){ const n=norm(nombre); const c=clientes.find(x=>norm(x.nombre)===n); return c?c.telefono:''; }
 function autoTel(pref){
@@ -2686,7 +2806,7 @@ function msgPresupuesto(c){
 }
 function badgeEstado(e){
     const cls = {'Pendiente':'est-pend','Entregado':'est-cobr','Cobrado':'est-cobr','Hecho':'est-hecho',
-                 'Abierta':'est-abierta','Ganada':'est-cobr','Perdida':'est-perd','Cancelado':'est-perd'}[e]||'est-pend';
+                 'Abierta':'est-abierta','Ganada':'est-cobr','Perdida':'est-perd','Cancelado':'est-perd','Consignación':'est-consig'}[e]||'est-pend';
     return `<span class="est ${cls}">${esc(e||'Pendiente')}</span>`;
 }
 function montoTxt(v){ const n=numAR(v); return n?'$'+n.toLocaleString('es-AR'):''; }
@@ -2733,7 +2853,12 @@ async function borrarRegistro(tab, id){
 
 // ─── PEDIDOS ────────────────────────────────────────────────────
 let pedidos = [];
-const PEDIDO_ESTADOS = ['Pendiente','Entregado','Cancelado'];
+const PEDIDO_ESTADOS = ['Pendiente','Consignación','Entregado','Cancelado'];
+// Consignación (pedido de Nicolás 04/12/2026): mercadería que queda en poder de un cliente mayorista, que la
+// paga a medida que la vende. No es deuda ("por cobrar") ni venta (facturación) hasta que se registra el pago.
+const esConsig = p => estPed(p && p.estado) === 'Consignación';
+const esMayorista = c => /^mayorista$/i.test(String((c && c.tipo) || '').trim());
+function clienteDePedido(p){ return clientes.find(c => (p.clienteid && String(c.id) === String(p.clienteid)) || norm(c.nombre) === norm(p.cliente)); }
 // Entregado = entregado y cobrado. Los pedidos viejos con "Cobrado" se muestran como "Entregado".
 function estPed(e){ return e === 'Cobrado' ? 'Entregado' : (e || 'Pendiente'); }
 
@@ -2804,7 +2929,7 @@ function tarjetaPedidoWeb(p){
         </div>
         ${p.pago === 'Transferencia' ? `<div class="rec-confirmar">${botonConfirmarPago(p)}</div>` : ''}
         <div class="rec-acciones">
-            <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
+            <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':esConsig(p)?'est-consignacion':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
                 ${PEDIDO_ESTADOS.map(e=>`<option value="${e}" ${e===estPed(p.estado)?'selected':''}>${e==='Entregado'?'✓ ':''}${e}</option>`).join('')}
             </select>
             <button class="cli-btn ped-ver" onclick="verPedidoWeb('${p.id}')"><i class="fas fa-eye"></i> Ver todo</button>
@@ -3037,7 +3162,7 @@ function pintarPedidos(lista){
     // Pendientes siempre arriba y, dentro de cada grupo, por fecha: el más reciente
     // primero y el más antiguo al final.
     lista = [...lista].sort((a,b)=>{
-        const ord = e => e==='Cancelado' ? 2 : e==='Entregado' ? 1 : 0;   // pendientes arriba, cancelados al final
+        const ord = e => e==='Cancelado' ? 3 : e==='Entregado' ? 2 : e==='Consignación' ? 1 : 0;   // pendientes arriba, consignación, entregados, cancelados al final
         const ep = ord(estPed(a.estado)) - ord(estPed(b.estado));
         if(ep) return ep;
         return (parseFechaCRM(b.fecha)?.getTime() || 0) - (parseFechaCRM(a.fecha)?.getTime() || 0);
@@ -3059,7 +3184,7 @@ function pintarPedidos(lista){
                 ${p.telefono?`<span><i class="fas fa-phone"></i> ${esc(p.telefono)}</span>`:''}
             </div>
             <div class="rec-acciones">
-                <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
+                <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':esConsig(p)?'est-consignacion':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
                     ${PEDIDO_ESTADOS.map(e=>`<option value="${e}" ${e===estPed(p.estado)?'selected':''}>${e==='Entregado'?'✓ ':''}${e}</option>`).join('')}
                 </select>
                 ${wa?`<a class="cli-btn cli-wa" href="${wa}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>`:''}
@@ -3652,7 +3777,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 (function menuEstado(){
     if (!window.matchMedia || !matchMedia('(pointer:fine)').matches) return;
     let menu = null;
-    const tono = t => /entregado|hecho|ganada|cobrado|pagado/i.test(t) ? 'ok' : /perdida|rechaz/i.test(t) ? 'mal' : 'pend';
+    const tono = t => /entregado|hecho|ganada|cobrado|pagado/i.test(t) ? 'ok' : /perdida|rechaz/i.test(t) ? 'mal' : /consign/i.test(t) ? 'consig' : 'pend';
     function cerrar(){ if (menu) { menu.remove(); menu = null; } }
     function abrir(sel){
         cerrar();
