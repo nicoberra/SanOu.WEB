@@ -1287,7 +1287,29 @@ function renderProdCats(){
     cont.innerHTML = `<button type="button" class="cats-toggle" aria-expanded="${_catsAbiertas}" onclick="toggleCats()">
             <i class="fas fa-layer-group"></i><span>${nom(prodCat)}</span><i class="fas fa-chevron-down cats-chev"></i></button>
         <div class="cats-grid">${claves.map(k =>
-            `<button class="prod-cat${k===prodCat?' active':''}" onclick="prodCategoria('${k}')">${k==='all'?'Todas':esc(nombres[k]||k)}</button>`).join('')}</div>`;
+            `<button class="prod-cat${k===prodCat?' active':''}" onclick="prodCategoria('${k}')">${k==='all'?'Todas':esc(nombres[k]||k)}</button>`).join('')}</div>
+        ${linksCategoriaHTML(prodCat, nombres)}`;
+}
+// Links por categoría (pedido de Nicolás 03/12/2026): web (página de la categoría) y lista mayorista filtrada.
+// Las claves base tienen slug fijo (igual que gen-seo-paginas.js); las creadas en el CRM usan el slug del nombre.
+const CAT_SLUG_WEB = { pinzas:'crimpadoras-hidraulicas', dobladoras:'dobladoras-de-cano', cortahierro:'cortadoras-de-hierro',
+    mordazas:'mordazas-de-torno', bombas:'bombas-hidraulicas', sacabocados:'sacabocados-hidraulicos', cilindros:'cilindros-hidraulicos',
+    cortadoras:'cortadoras-de-barras-cobre-aluminio', extractores:'extractores-hidraulicos', punzonadoras:'punzonadoras-hidraulicas',
+    motores:'herramientas-para-vehiculos', otros:'otras-herramientas' };
+const slugTxt = t => String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+function linkWebCategoria(k, nombres){ const sl = CAT_SLUG_WEB[k] || slugTxt((nombres||catNombres())[k] || k); return 'https://sanou.com.ar/categoria/' + sl + '.html'; }
+function linkMayCategoria(k){ return 'https://sanou.com.ar/mayorista.html?cat=' + encodeURIComponent(k); }
+function linksCategoriaHTML(k, nombres){
+    if (!k || k === 'all') return '';
+    const web = linkWebCategoria(k, nombres), may = linkMayCategoria(k), nom = esc((nombres||{})[k] || k);
+    const fila = (tit, url, ic) => `<div class="cat-link">
+            <div class="cat-link-txt"><b><i class="fas ${ic}"></i> ${tit}</b><span>${esc(url)}</span></div>
+            <div class="cat-link-btns">
+                <button type="button" class="panel-btn-add" onclick="copiarLink('${url}', this)"><i class="fas fa-copy"></i> Copiar</button>
+                <a class="cli-btn" href="${url}" target="_blank" rel="noopener" title="Abrir"><i class="fas fa-arrow-up-right-from-square"></i></a>
+            </div></div>`;
+    return `<div class="cat-links"><div class="cat-links-tit">Links de «${nom}»</div>
+        ${fila('Web', web, 'fa-globe')}${fila('Lista mayorista', may, 'fa-boxes-stacked')}</div>`;
 }
 let _catsAbiertas = false;
 function toggleCats(){ _catsAbiertas = !_catsAbiertas; renderProdCats(); }

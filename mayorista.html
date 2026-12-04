@@ -532,11 +532,44 @@
             });
             cerrarCat();
             cont.innerHTML = html || '<div class="may-estado"><i class="fas fa-filter-circle-xmark"></i><h4>No hay productos en esta categoría</h4><p>Elegí otra categoría o mirá la lista completa.</p><div class="may-estado-btns"><button type="button" onclick="mayAplicarFiltro(\'all\')">Ver todo</button></div></div>';
+            sumarOpcionesFaltantes();
+            // Link a una categoría sin productos en la lista: mostrar la lista completa.
+            if (mayFiltroActual !== 'all' && html && !document.querySelector('.may-section[data-may-cat="' + CSS.escape(mayFiltroActual) + '"]')) mayFiltroActual = 'all';
             mayAplicarFiltro(mayFiltroActual);
+            sincronizarEtiqueta();
+        }
+        // Categorías creadas desde el CRM (ej. Mandriles): se suman solas al menú si tienen productos en la lista.
+        function nombreCat(k) {
+            const C = window.SANOU_CAT_NAMES || {};
+            const x = ((window.SANOU_EXTRA || {}).categorias || []).find(c => c && c.key === k);
+            return C[k] || (x && x.nombre) || '';
+        }
+        function sumarOpcionesFaltantes() {
+            const menu = document.getElementById('filterDropdownMenu'); if (!menu) return;
+            document.querySelectorAll('.may-section').forEach(sec => {
+                const k = sec.getAttribute('data-may-cat');
+                if (!k || menu.querySelector('.filter-option[data-filter="' + CSS.escape(k) + '"]')) return;
+                const nom = nombreCat(k) || (sec.querySelector('.may-cat h2') || {}).textContent || k;
+                const op = document.createElement('div');
+                op.className = 'filter-option'; op.dataset.filter = k; op.textContent = nom;
+                op.addEventListener('click', () => mayFiltrar(k, nom));
+                const otros = menu.querySelector('.filter-option[data-filter="otros"]');
+                menu.insertBefore(op, otros || null);
+            });
+        }
+        // Muestra en el botón del menú la categoría elegida (sirve para los links por categoría: mayorista.html?cat=bombas).
+        function sincronizarEtiqueta() {
+            const op = document.querySelector('.filter-option[data-filter="' + CSS.escape(mayFiltroActual) + '"]');
+            const lab = document.getElementById('filterDropdownLabel');
+            if (lab) lab.textContent = op ? op.textContent : (mayFiltroActual === 'all' ? 'Todas las categorías' : (nombreCat(mayFiltroActual) || 'Todas las categorías'));
+            document.querySelectorAll('.filter-option').forEach(o => o.classList.toggle('active', o.dataset.filter === mayFiltroActual));
         }
 
         // ── Navegación por categorías (igual que el sitio normal) ──
-        let mayFiltroActual = 'all';
+        // Link por categoría: mayorista.html?cat=<clave> abre la lista ya filtrada en esa categoría.
+        let mayFiltroActual = (function () {
+            try { const c = new URLSearchParams(location.search).get('cat'); return c && /^[a-z0-9-]{1,40}$/.test(c) ? c : 'all'; } catch (e) { return 'all'; }
+        })();
         function mayToggleFiltro() {
             const menu = document.getElementById('filterDropdownMenu');
             const btn = document.getElementById('filterDropdownBtn');
@@ -549,6 +582,8 @@
             document.querySelectorAll('.filter-option').forEach(o => o.classList.toggle('active', o.dataset.filter === cat));
             mayToggleFiltro();
             mayAplicarFiltro(cat);
+            // El link del navegador acompaña la categoría elegida (así se puede copiar y mandar tal cual).
+            try { history.replaceState(null, '', cat === 'all' ? location.pathname : location.pathname + '?cat=' + encodeURIComponent(cat)); } catch (e) {}
             document.querySelector('.may-body').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         function mayAplicarFiltro(cat) {

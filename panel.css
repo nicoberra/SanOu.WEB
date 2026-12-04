@@ -1129,3 +1129,12 @@ button.prod-vendidos:active{transform:scale(.96)}
 @media (min-width:900px){ .panel-web{display:none} .panel-nav-web{margin-top:10px;border-top:1px solid var(--linea)!important;padding-top:14px} }
 @media (max-width:899px){ .panel-top{padding-left:14px;padding-right:14px} .panel-web{padding:0 11px;font-size:.82rem} }
 @media (max-width:360px){ .panel-web{padding:0 9px;gap:5px;font-size:.78rem} }
+
+/* Links por categoría (web y mayorista) debajo del selector de categorías */
+.cat-links{margin:12px 0 4px;padding:12px;border:1px solid rgba(255,215,0,.25);background:rgba(255,215,0,.05);border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.cat-links-tit{font-size:.8rem;font-weight:700;color:var(--am);text-transform:uppercase;letter-spacing:.04em}
+.cat-link{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.cat-link-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.cat-link-txt b{font-size:.88rem;color:#fff}
+.cat-link-txt span{font-size:.74rem;color:var(--gris2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-link-btns{display:flex;gap:6px;flex-shrink:0}
