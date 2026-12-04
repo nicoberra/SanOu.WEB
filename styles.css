@@ -4037,6 +4037,16 @@ section { padding: 90px 0; }
     .hero-mascota { display: none; }
 }
 
+/* Mascota navideña en video: el personaje camina dentro del propio video, sin la entrada por CSS */
+.hero-mascota--video {
+    height: clamp(275px, 39vh, 390px);
+    left: calc(26% - clamp(275px, 39vh, 390px) * 0.68);
+    bottom: 22px;
+    animation: none;
+    filter: drop-shadow(0 10px 22px rgba(0,0,0,0.5));
+}
+.hero-mascota--video.termino { animation: mascotaFloat 3.5s ease-in-out infinite; }
+
 /* Avatar del widget de WhatsApp con la mascota */
 .wa-widget-avatar--img {
     overflow: hidden;

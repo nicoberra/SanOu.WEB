@@ -61,7 +61,7 @@
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="styles.css?v=20261203b">
+    <link rel="stylesheet" href="styles.css?v=20261204m">
     <!-- Datos estructurados (Google) -->
     <script type="application/ld+json">
     {
@@ -1061,7 +1061,20 @@
     <script src="utm.js?v=20261104a"></script>
     <script>
     /* Mascota navideña: del 1/12 al 6/1 se muestra Papá Noel; después vuelve sola la de siempre */
-    (function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6)){document.querySelectorAll('img[src="mascota.webp"]').forEach(function(i){i.src='mascota-navidad.webp';i.alt='Mascota San Ou de Papá Noel';});}})();
+    (function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(!(m===11||(m===0&&n<=6)))return;
+        document.querySelectorAll('img[src="mascota.webp"]').forEach(function(i){i.src='mascota-navidad.webp';i.alt='Mascota San Ou de Papá Noel';});
+        /* En compu: video animado (entra caminando, salta y saluda) con fondo transparente. Safari no muestra la transparencia del WebM: queda la imagen */
+        var h=document.querySelector('.hero-mascota'),ua=navigator.userAgent;
+        if(!h||innerWidth<1100||matchMedia('(prefers-reduced-motion: reduce)').matches||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Firefox/.test(ua)))return;
+        var v=document.createElement('video');if(!v.canPlayType('video/webm; codecs="vp9"'))return;
+        v.className='hero-mascota hero-mascota--video';v.muted=true;v.playsInline=true;v.preload='auto';
+        v.setAttribute('aria-hidden','true');v.src='mascota-navidad-entra.webm';
+        v.addEventListener('ended',function(){v.classList.add('termino');});
+        v.addEventListener('error',function(){v.replaceWith(h);});
+        h.replaceWith(v);
+        var dale=function(){var p=v.play();if(p&&p.catch)p.catch(function(){});};
+        if('IntersectionObserver' in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){io.disconnect();dale();}},{threshold:0.45});io.observe(v);}else dale();
+    })();
     </script>
     <script src="script.js?v=20261203a"></script>
     <script src="mejoras-ui.js"></script>
