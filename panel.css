@@ -1174,3 +1174,6 @@ button.prod-vendidos:active{transform:scale(.96)}
 .ped-per.on{background:var(--am);border-color:var(--am);color:var(--neg)}
 .ped-per:focus-visible{outline:2px solid var(--am);outline-offset:2px}
 @media (min-width:900px){.ped-per{flex:0 0 auto;min-width:96px}}
+
+.rec-fecha{color:var(--gris2);font-size:.8rem;margin:-2px 0 8px;display:flex;align-items:center;gap:6px}
+.rec-fecha i{color:var(--gris);font-size:.74rem}

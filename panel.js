@@ -2883,6 +2883,16 @@ function cambiarPeriodoPed(k){ pedPeriodo = k; try { localStorage.setItem('sanou
 const esPedWeb = p => String(p.origen || '') === 'web';
 const _wVisto = () => { try { return parseInt(localStorage.getItem('sanou_web_visto') || '0', 10); } catch (e) { return 0; } };
 const tsPed = p => (parseFechaCRM(p.fecha)?.getTime() || 0);
+// Fecha del pedido tomando "AAAA-MM-DD" sin hora como día local (si no, cae en el día anterior).
+function fechaPedLocal(p){ const m = String(p.fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], m[2] - 1, +m[3]) : parseFechaCRM(p.fecha); }
+const tsPedLocal = p => (fechaPedLocal(p)?.getTime() || 0);
+// "lun 8 dic 2026" (+ hora si la tiene). Vacío si el pedido no tiene fecha.
+function fechaPedTxt(p){
+    const d = fechaPedLocal(p); if (!d) return '';
+    const dias = ['dom','lun','mar','mié','jue','vie','sáb'];
+    const hora = /\d{1,2}:\d{2}/.test(String(p.fecha)) ? ' · ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') : '';
+    return `${dias[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}${hora}`;
+}
 function webNuevos(){ const v = _wVisto(); return pedidos.filter(p => esPedWeb(p) && tsPed(p) > v); }
 function marcarWebVistos(){ const m = Math.max(0, ...pedidos.filter(esPedWeb).map(tsPed)); if (m) try { localStorage.setItem('sanou_web_visto', String(m)); } catch (e) {} }
 function pintarTabsPed(){
@@ -2942,7 +2952,7 @@ function tarjetaPedidoWeb(p){
         <div class="rec-meta">
             ${montoVenta(p)?`<span class="rec-monto">${fmtMoney(montoVenta(p))}</span>`:''}
             <span><i class="fas ${retiro ? 'fa-warehouse' : 'fa-truck'}"></i> ${retiro ? 'Retira en el depósito' : esc(p.entrega || 'Envío') + (p.direccion ? ' — ' + esc(p.direccion) : '')}</span>
-            ${p.fecha?`<span><i class="far fa-clock"></i> ${esc(String(p.fecha).slice(0,16))}</span>`:''}
+            ${fechaPedTxt(p)?`<span><i class="far fa-clock"></i> ${fechaPedTxt(p)}</span>`:''}
         </div>
         ${p.pago === 'Transferencia' ? `<div class="rec-confirmar">${botonConfirmarPago(p)}</div>` : ''}
         <div class="rec-acciones">
@@ -3172,21 +3182,16 @@ function filtrarPedidos(){
     const q=(document.getElementById('buscarPed').value||'').toLowerCase().trim();
     const desde = inicioPeriodo(pedPeriodo);
     // Fechas "AAAA-MM-DD" sin hora: se toman como día local (no UTC), si no un pedido de hoy cae en ayer.
-    const tsLocal = p => { const m = String(p.fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : tsPed(p); };
+    const tsLocal = tsPedLocal;
     const base = pedidos.filter(p => (pedTab === 'web' ? esPedWeb(p) : !esPedWeb(p)) && (!desde || tsLocal(p) >= desde.getTime()));
     pintarPedidos(!q?base:base.filter(p=>coincideBusq(p.cliente+' '+p.detalle+' '+p.telefono+' '+p.estado+' '+p.id+' '+(p.email||'')+' '+(p.dni||'')+' '+(p.direccion||''), q)));
 }
 function pintarPedidos(lista){
     const cont=document.getElementById('listaPed'); if(!cont) return;
     if(!lista.length){ const qP=(document.getElementById('buscarPed')||{}).value; cont.innerHTML = qP ? vacio('fa-magnifying-glass','Sin resultados','Probá con otro cliente, producto o estado.') : pedPeriodo!=='todos' ? vacio('fa-calendar-day','No hay pedidos en este período','Elegí otro período o tocá "Todos".') : pedTab==='web' ? vacio('fa-globe','Todavía no hay compras web','Cuando alguien compre en sanou.com.ar (Mercado Pago o transferencia) aparece acá con todos los datos.') : vacio('fa-cart-shopping','Todavía no hay pedidos','Cargá un pedido para seguir la entrega, el cobro y la ganancia.','<i class="fas fa-plus"></i> Nuevo pedido','abrirFormPedido()'); return; }
-    // Pendientes siempre arriba y, dentro de cada grupo, por fecha: el más reciente
-    // primero y el más antiguo al final.
-    lista = [...lista].sort((a,b)=>{
-        const ord = e => e==='Cancelado' ? 3 : e==='Entregado' ? 2 : e==='Consignación' ? 1 : 0;   // pendientes arriba, consignación, entregados, cancelados al final
-        const ep = ord(estPed(a.estado)) - ord(estPed(b.estado));
-        if(ep) return ep;
-        return (parseFechaCRM(b.fecha)?.getTime() || 0) - (parseFechaCRM(a.fecha)?.getTime() || 0);
-    });
+    // Siempre por fecha: el más reciente arriba (pedido de Nicolás 09/12). Mismo día sin hora: el cargado último primero.
+    const idN = p => { const n = parseInt(String(p.id || '').replace(/\D/g, ''), 10); return isNaN(n) ? 0 : n; };
+    lista = [...lista].sort((a,b) => (tsPedLocal(b) - tsPedLocal(a)) || (idN(b) - idN(a)));
     cont.innerHTML = lista.map(p=>{
         if (esPedWeb(p)) return tarjetaPedidoWeb(p);
         const wa = waLink(p.telefono, msgPedido(p));
@@ -3197,6 +3202,7 @@ function pintarPedidos(lista){
                 ${badgeEstado(estPed(p.estado))}
             </div>
             ${p.detalle?`<div class="rec-detalle">${esc(p.detalle)}</div>`:''}
+            ${fechaPedTxt(p)?`<div class="rec-fecha"><i class="far fa-calendar"></i> ${fechaPedTxt(p)}</div>`:''}
             <div class="rec-meta">
                 ${montoTxt(p.monto)?`<span class="rec-monto">${montoTxt(p.monto)}</span>`:''}
                 ${g.medible&&g.costo>0?`<span class="rec-gan ${g.ganancia>=0?'gan-pos':'gan-neg'}"><i class="fas fa-arrow-trend-up"></i> ${fmtMoney(g.ganancia)} · ${g.pct}%</span>`:''}
