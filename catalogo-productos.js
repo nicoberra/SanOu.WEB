@@ -735,7 +735,7 @@ window.SANOU_PRODUCTOS = [
         { l: 'Garantía', v: 'Sin garantía' }
       ]
     },
-    { id: 46, name: 'Mandril San Ou 16 mm con Llave + Cono Morse 4', sheetName: 'Mandril San Ou Hasta 16 Mm Con Llave + Espiga Cono Morse 4', category: 'otros', price: 0, icon: 'fa-gear', badge: 'Hasta 16 mm · CM4', imgs: ['1.webp','2.webp','3.webp'], folder: 'Mandril San Ou Hasta 16 Mm Con Llave + Espiga Cono Morse 4', catFolder: 'Otros',
+    { id: 46, name: 'Mandril San Ou 16 mm con Llave + Cono Morse 3', slugSeo: 'mandril-san-ou-16-mm-con-llave-cono-morse-4-46', sheetName: 'Mandril San Ou Hasta 16 Mm Con Llave + Espiga Cono Morse 4', category: 'otros', price: 0, icon: 'fa-gear', badge: 'Hasta 16 mm · CM4', imgs: ['1.webp','2.webp','3.webp'], folder: 'Mandril San Ou Hasta 16 Mm Con Llave + Espiga Cono Morse 4', catFolder: 'Otros',
       desc: 'Mandril con llave para taladro, con capacidad de hasta 16 mm y espiga cono Morse 4 (CM4). Sujeta mechas y accesorios con firmeza para trabajos de precisión.',
       specs: [
         { l: 'Tipo', v: 'Mandril con llave' },
