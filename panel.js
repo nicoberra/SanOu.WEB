@@ -4042,3 +4042,58 @@ document.addEventListener('touchend', function () {
     setTimeout(() => { _gLimpiar(); if (volver) { _gestoHecho = true; volverInicio({ sinAnim: true }); } }, 270);
 }, { passive: true });
 document.addEventListener('touchcancel', function () { _g = null; _gLimpiar(); }, { passive: true });
+
+// ─── Menú reordenable ─────────────────────────────────────────────
+// Mantené apretada una sección (≈0,4 s) y arrastrala arriba/abajo (o a los costados en el celular).
+// El orden queda guardado en este dispositivo. "Página web" queda siempre al final.
+(function menuReordenable(){
+    const nav = document.getElementById('panelNav'); if (!nav) return;
+    const KEY = 'sanou_nav_orden';
+    const botones = () => [...nav.querySelectorAll('.panel-nav-btn[data-sec]')];
+    const web = nav.querySelector('.panel-nav-web');
+    try {
+        const orden = JSON.parse(localStorage.getItem(KEY) || '[]');
+        if (Array.isArray(orden) && orden.length) {
+            const mapa = Object.fromEntries(botones().map(b => [b.dataset.sec, b]));
+            orden.forEach(s => { if (mapa[s]) nav.insertBefore(mapa[s], web); });
+        }
+    } catch (e) {}
+    const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(botones().map(b => b.dataset.sec))); } catch (e) {} };
+
+    let timer = null, arrastre = null, x0 = 0, y0 = 0, bloquearClick = false;
+    const cancelar = () => { clearTimeout(timer); timer = null; };
+    nav.addEventListener('pointerdown', e => {
+        const b = e.target.closest('.panel-nav-btn[data-sec]'); if (!b || e.button > 0) return;
+        x0 = e.clientX; y0 = e.clientY; cancelar();
+        timer = setTimeout(() => {
+            timer = null; arrastre = b; bloquearClick = true;
+            b.classList.add('nav-arrastrando'); nav.classList.add('nav-ordenando');
+            try { b.setPointerCapture(e.pointerId); } catch (er) {}
+            if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {}
+        }, 420);
+    });
+    nav.addEventListener('pointermove', e => {
+        if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancelar();   // se movió antes: es un scroll
+        if (!arrastre) return;
+        e.preventDefault();
+        const bajo = document.elementFromPoint(e.clientX, e.clientY);
+        const otro = bajo && bajo.closest && bajo.closest('.panel-nav-btn[data-sec]');
+        if (!otro || otro === arrastre || otro.parentNode !== nav) return;
+        const r = otro.getBoundingClientRect();
+        const despues = nav.scrollWidth > nav.clientWidth + 4 || getComputedStyle(nav).flexDirection === 'row'
+            ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+        nav.insertBefore(arrastre, despues ? otro.nextSibling : otro);
+    });
+    const soltar = () => {
+        cancelar(); if (!arrastre) return;
+        arrastre.classList.remove('nav-arrastrando'); nav.classList.remove('nav-ordenando');
+        arrastre = null; if (web) nav.appendChild(web); guardar();
+        setTimeout(() => { bloquearClick = false; }, 60);
+    };
+    nav.addEventListener('pointerup', soltar);
+    nav.addEventListener('pointercancel', soltar);
+    // Mientras se arrastra: sin scroll de la página, sin menú contextual y sin abrir la sección al soltar.
+    nav.addEventListener('touchmove', e => { if (arrastre) e.preventDefault(); }, { passive: false });
+    nav.addEventListener('contextmenu', e => { if (arrastre || timer) e.preventDefault(); });
+    nav.addEventListener('click', e => { if (bloquearClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+})();

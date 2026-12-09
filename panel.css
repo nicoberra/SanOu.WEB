@@ -1177,3 +1177,8 @@ button.prod-vendidos:active{transform:scale(.96)}
 
 .rec-fecha{color:var(--gris2);font-size:.8rem;margin:-2px 0 8px;display:flex;align-items:center;gap:6px}
 .rec-fecha i{color:var(--gris);font-size:.74rem}
+
+/* Menú reordenable: mantener apretado y arrastrar */
+.panel-nav-btn[data-sec]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.panel-nav.nav-ordenando{cursor:grabbing}
+.panel-nav-btn.nav-arrastrando{transform:scale(1.04);box-shadow:0 8px 22px rgba(0,0,0,.45);border-color:var(--am);color:#fff;position:relative;z-index:2;transition:transform .15s,box-shadow .15s}
