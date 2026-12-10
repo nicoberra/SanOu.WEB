@@ -66,3 +66,16 @@
         else window.sanouMeta('ViewContent', d);
     }
 })();
+
+// Microsoft Clarity (grabaciones y mapa de calor de la web pública). Va acá porque este archivo ya se carga
+// en todas las páginas públicas y no en el CRM. Clarity enmascara los campos de los formularios por defecto.
+// Para activarlo alcanza con poner el ID del proyecto de Clarity en CLARITY_ID.
+(function () {
+    var CLARITY_ID = 'zqmk7imgwu';
+    if (!CLARITY_ID || window.clarity || /panel/i.test(location.pathname)) return;
+    (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, 'clarity', 'script', CLARITY_ID);
+})();
