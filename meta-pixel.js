@@ -72,7 +72,7 @@
 // Para activarlo alcanza con poner el ID del proyecto de Clarity en CLARITY_ID.
 (function () {
     var CLARITY_ID = 'zqmk7imgwu';
-    if (!CLARITY_ID || window.clarity || /panel/i.test(location.pathname)) return;
+    if (!CLARITY_ID || window.clarity || /panel|checkout|pago|gracias|carrito|cuenta|mayorista/i.test(location.pathname)) return;
     (function (c, l, a, r, i, t, y) {
         c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
         t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
