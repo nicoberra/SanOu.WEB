@@ -166,7 +166,10 @@ function netoDesdeFinal(final, iva) { return final / (1 + (iva != null ? iva : I
 let envio = 0; // costo de envío (monto final que paga el cliente)
 
 function cambiarEnvio(val) {
-    envio = Math.max(0, parseFloat(String(val).replace(/[^\d.,]/g, '').replace(',', '.')) || 0);
+    // "15.000" son quince mil (punto de miles), "5500,50" lleva coma decimal (auditoría 10/12)
+    let t = String(val).replace(/[^\d.,]/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/\.(?=\d{3}(\D|$))/g, '');
+    envio = Math.max(0, parseFloat(t) || 0);
     renderItems();
 }
 

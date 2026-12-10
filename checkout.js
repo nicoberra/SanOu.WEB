@@ -243,7 +243,7 @@
         };
         if ($('ckFactA').checked) Object.assign(datos, { fa: '1', razon: $('ckRazon').value.trim(), cuit: $('ckCuit').value.replace(/\D/g, ''), condiva: $('ckIva').value, domfiscal: $('ckDomF').value.trim() });
         if (st.entrega === 'envio') Object.assign(datos, { dni: $('ckDni').value.replace(/\D/g, ''), cp: $('ckCp').value.trim(), direccion: $('ckDir').value.trim(), localidad: $('ckLoc').value.trim(), lugar: st.lugar });
-        const items = cart.map(i => ({ nombre: i.name, qty: i.qty }));
+        const items = cart.map(i => ({ nombre: i.sheetName || i.name, qty: i.qty }));   // el backend busca por el nombre de la planilla (auditoría 10/12)
         ls.set('kl_name', datos.nombre); ls.set('kl_email', datos.email); ls.set('kl_phone', datos.telefono);
         if (st.entrega === 'envio') ls.set('sanou_envio', JSON.stringify({ dni: datos.dni, cp: datos.cp, direccion: datos.direccion, localidad: datos.localidad }));
         const btn = $('ckBtn'), txt = $('ckBtnTxt').textContent;

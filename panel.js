@@ -115,6 +115,10 @@ async function probarClave() {
     }
 }
 
+// Id estable a partir de un texto: el backend ignora un 'add' con un cid que ya existe (reintentos sin duplicar).
+function cidDe(t){ let a = 5381, b = 52711; for (const ch of String(t)) { const c = ch.charCodeAt(0); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return 'c' + a.toString(36) + b.toString(36); }
+function cidNuevo(){ return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
+
 // ─── CONEXIÓN AL BACKEND (JSONP, con anti-caché) ────────────────
 function crm(params) {
     return new Promise((resolve, reject) => {
@@ -220,6 +224,8 @@ function cotVigentes(rows){ const lim = Date.now() - COT_DIAS_VISIBLES * 864e5; 
 async function ensureCotizaciones(force){ if(_cotCargadas && !force) return; try{ const r=await crm({action:'list',tab:'Cotizaciones'}); if(r&&r.ok&&r.rows){ cotizaciones=cotVigentes(r.rows); cacheSet('cotizaciones',cotizaciones);} _cotCargadas=true; }catch(e){} }
 // Montos en formato argentino: "$84.999" → 84999, "12.500,50" → 12501, número 12500.5 → 12501.
 // (Antes se sacaba todo lo que no era dígito y "12.500,50" daba 1.250.050.)
+// Costo en USD con coma decimal: "12,5" = 12.5 · "1.250" = 1250 · "12.5" = 12.5 (auditoría 10/12)
+function usdAR(v){ let t = String(v == null ? '' : v).replace(/[^\d.,]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return parseFloat(t) || 0; }
 function numAR(v){
     if (typeof v === 'number') return isFinite(v) ? Math.round(v) : 0;
     let s = String(v == null ? '' : v).replace(/[^\d.,]/g, '');
@@ -1163,7 +1169,8 @@ async function guardarPagoConsig(e){
                 const venta = { cliente: p.cliente, telefono: p.telefono || telDeCliente(p.cliente) || '', fecha, detalle: det(vendidos.map(r => ({ nombre: r.nombre, cant: r.v }))),
                     monto: String(cobrado), estado: 'Entregado', notas: 'Pago de consignación', envio: 'No', enviocobrado: 'No', enviomonto: '' };
                 if (p.clienteid) venta.clienteid = p.clienteid;
-                const r = await crmW({ action: 'add', tab: 'Pedidos', ...venta });
+                // cid: si el paso siguiente falla y se reintenta, el backend devuelve la misma venta en vez de crear otra (auditoría 10/12)
+                const r = await crmW({ action: 'add', tab: 'Pedidos', cid: cidDe('pc|' + p.id + '|' + p.detalle + '|' + venta.detalle + '|' + fecha), ...venta });
                 pedidos.unshift({ id: (r && r.id) || 'tmp' + Date.now(), ...venta });
             }
             await crmW({ action: 'update', tab: 'Pedidos', id: p.id, ...resto });
@@ -1183,12 +1190,17 @@ function btnBorrarHist(tab, id){
 async function borrarDeHistorial(tab, id, btn){
     const ped = tab === 'Pedidos';
     if (!(await confirmar(ped ? '¿Eliminar este pedido? No se puede deshacer.' : '¿Eliminar este presupuesto? No se puede deshacer.'))) return;
+    const copiaPed = pedidos.slice(), copiaCot = cotizaciones.slice();
     if (ped) { const i = pedidos.findIndex(x => String(x.id) === String(id)); if (i >= 0) pedidos.splice(i, 1); }
     else { cotizaciones = cotizaciones.filter(x => String(x.id) !== String(id)); cacheSet('cotizaciones', cotizaciones); }
     const it = btn && btn.closest('.hist-item'), box = it && it.parentElement;
     if (it) it.remove();
     if (box && !box.querySelector('.hist-item')) box.innerHTML = '<div class="panel-vacio-chico">Todavía no hay pedidos ni cotizaciones de este cliente.</div>';
-    try { await crmW({ action: 'delete', tab, id }); } catch (e) { alert('No se pudo eliminar en el servidor. Recargá y probá de nuevo.'); }
+    try { await crmW({ action: 'delete', tab, id }); }
+    catch (e) {   // no se borró: vuelve a la lista (auditoría 10/12)
+        if (ped) pedidos = copiaPed; else { cotizaciones = copiaCot; cacheSet('cotizaciones', cotizaciones); }
+        alert('No se pudo eliminar en el servidor. Recargá y probá de nuevo.');
+    }
 }
 
 // Pasa una cotización a un pedido nuevo (precarga cliente, teléfono, productos y monto).
@@ -1566,7 +1578,7 @@ function pintarProductos(lista, q) {
         const m = mayDe.get(p);
         const abierto = unico || _prodAbiertos.has(p.nombre);
         const sinMay = m && !/\d/.test(m.mayorista || '');
-        const sinCosto = !(parseFloat(String(p.costousd||'').replace(/[^\d.]/g,'')) > 0);
+        const sinCosto = !(usdAR(p.costousd) > 0);
         return `
         <div class="prod-card prod-plegable${abierto ? ' abierto' : ''}${p.stock ? '' : ' prod-card-sinstock'}" id="prod-${i}">
             <button type="button" class="prod-head" aria-expanded="${abierto}" onclick="toggleProd(${i})">
@@ -1726,7 +1738,7 @@ function copiarTexto(url, btn, msg){
 }
 
 function bloqueCosto(p, i){
-    const costo = parseFloat(String(p.costousd||'').replace(/[^\d.]/g,'')) || 0;
+    const costo = usdAR(p.costousd) || 0;
     const rate = dolarValor();
     const costoPesos = Math.round(costo * rate);
     const precioNum = (parseInt(String(p.precio).replace(/[^\d]/g,''), 10) || 0) || (parseInt(String(p.ml).replace(/[^\d]/g,''), 10) || 0);
@@ -1782,7 +1794,7 @@ function mapaMayorista(){
     });
     return mapa;
 }
-function costoPesosDe(p){ const c = parseFloat(String(p.costousd||'').replace(/[^\d.]/g,'')) || 0, r = dolarValor(); return (c && r) ? Math.round(c * r) : 0; }
+function costoPesosDe(p){ const c = usdAR(p.costousd) || 0, r = dolarValor(); return (c && r) ? Math.round(c * r) : 0; }
 function gananciaTxt(p, precio){
     const c = costoPesosDe(p);
     if (!precio) return '';
@@ -1793,7 +1805,7 @@ function gananciaTxt(p, precio){
 function pintarResumenProd(lista, mayDe){
     const el = document.getElementById('prodResumen'); if (!el) return;
     const sinMay = lista.filter(p => { const m = mayDe.get(p); return m && !/\d/.test(m.mayorista || ''); }).length;
-    const sinCosto = lista.filter(p => !(parseFloat(String(p.costousd||'').replace(/[^\d.]/g,'')) > 0)).length;
+    const sinCosto = lista.filter(p => !(usdAR(p.costousd) > 0)).length;
     el.innerHTML = `<div><b>${lista.length}</b><span>producto${lista.length===1?'':'s'}</span></div>
         <div class="${sinMay?'warn':''}"><b>${sinMay}</b><span>sin precio mayorista</span></div>
         <div class="${sinCosto?'warn':''}"><b>${sinCosto}</b><span>sin costo cargado</span></div>`;
@@ -2581,7 +2593,7 @@ function bloqueCostoMay(m){
     const fila = filaProdMay(m.producto);
     if (!fila) return '';   // sin match en Productos: no hay dónde guardar el costo
     const rate = dolarValor();
-    const costo = parseFloat(String(fila.costousd||'').replace(/[^\d.]/g,'')) || 0;
+    const costo = usdAR(fila.costousd) || 0;
     const costoPesos = (costo && rate) ? Math.round(costo * rate) : 0;
     const may = parseInt(String(m.mayorista).replace(/[^\d]/g,''),10) || 0;
     const gan = may - costoPesos;
@@ -2602,7 +2614,7 @@ function baseNombre(n){ return norm(String(n).replace(/\([^)]*\)/g,'').replace(/
 function costoUsdFlex(nombre){
     let p = filaProd(nombre);                          // match exacto (catálogo → sheetName)
     if (!p) { const b = baseNombre(nombre); p = (productos||[]).find(x => baseNombre(x.nombre) === b); }
-    return p ? (parseFloat(String(p.costousd||'').replace(/[^\d.]/g,'')) || 0) : 0;
+    return p ? (usdAR(p.costousd) || 0) : 0;
 }
 let _mayTimers = {};
 async function guardarMayorista(row, campo, valor, el){
@@ -2616,7 +2628,8 @@ async function guardarMayorista(row, campo, valor, el){
         // El precio UNITARIO del mayorista está conectado con el PRECIO de Productos: se sincroniza.
         if (campo === 'unitario') {
             const fila = filaProdMay(m.producto);
-            if (fila) { fila.precio = valor; cacheSet('productos', productos); crm({ action:'productos_save', tab:'Clientes', nombre: fila.nombre, precio: valor }); }
+            if (fila && /\d/.test(String(valor))) { fila.precio = valor;   // vacío no borra el precio de la web (auditoría 10/12)
+                cacheSet('productos', productos); crm({ action:'productos_save', tab:'Clientes', nombre: fila.nombre, precio: valor }); }
         }
         const ok = document.getElementById('mayok-' + row);
         if (ok) { ok.classList.add('on'); clearTimeout(_mayTimers[row]); _mayTimers[row] = setTimeout(()=>ok.classList.remove('on'), 1800); }
@@ -2814,9 +2827,15 @@ function montoTxt(v){ const n=numAR(v); return n?'$'+n.toLocaleString('es-AR'):'
 async function cambiarEstadoRegistro(tab, id, valor){
     const arr = tab==='Pedidos'?pedidos:seguimientos;
     const r = arr.find(x=>x.id===id); if(!r) return;
+    const antes = r.estado;
     r.estado = valor;
     if (tab==='Pedidos') pintarPedidos(pedidos); else pintarSeguimientos(seguimientos);
-    try { await crmW({ action:'update', tab, id, estado:valor }); } catch(e){ alert('No se pudo actualizar el estado.'); }
+    try { await crmW({ action:'update', tab, id, estado:valor }); }
+    catch(e){   // no quedó guardado: volver al estado anterior para que facturación no cuente algo que no está en la planilla (auditoría 10/12)
+        r.estado = antes;
+        if (tab==='Pedidos') pintarPedidos(pedidos); else pintarSeguimientos(seguimientos);
+        alert('No se pudo actualizar el estado.'); return;
+    }
     // Al marcar un pedido como Entregado, borrar el presupuesto de ese cliente (ya se concretó la venta).
     if (tab==='Pedidos' && estPed(valor)==='Entregado') { try { await borrarCotizacionesDeCliente(r); } catch(e){} }
 }
@@ -2839,16 +2858,23 @@ async function borrarCotizacionesDeCliente(ped){
     cotizaciones = cotizaciones.filter(c => !match(c));
     cacheSet('cotizaciones', cotizaciones);
     if (typeof pintarCotizaciones==='function' && document.getElementById('listaCot')) pintarCotizaciones(cotizaciones);
-    for(const c of aBorrar){ try { await crmW({ action:'delete', tab:'Cotizaciones', id:c.id }); } catch(e){} }
-    return aBorrar.length;
+    let fallaron = 0;
+    for(const c of aBorrar){ try { await crmW({ action:'delete', tab:'Cotizaciones', id:c.id }); } catch(e){ fallaron++; } }
+    if (fallaron) alert('No se pudo borrar ' + (fallaron === 1 ? 'el presupuesto' : fallaron + ' presupuestos') + ' en el servidor. Recargá y probá de nuevo.');
+    return aBorrar.length - fallaron;
 }
 async function borrarRegistro(tab, id){
     const q = tab==='Pedidos' ? '¿Eliminar este pedido? No se puede deshacer.' : '¿Eliminar este seguimiento? No se puede deshacer.';
     if(!(await confirmar(q))) return;
     const arr = tab==='Pedidos'?pedidos:seguimientos;
-    const idx = arr.findIndex(x=>x.id===id); if(idx>=0) arr.splice(idx,1);
+    const idx = arr.findIndex(x=>x.id===id); const quitado = idx>=0 ? arr.splice(idx,1)[0] : null;
     if (tab==='Pedidos') pintarPedidos(pedidos); else pintarSeguimientos(seguimientos);
-    try { await crmW({ action:'delete', tab, id }); } catch(e){ alert('No se pudo eliminar en el servidor.'); }
+    try { await crmW({ action:'delete', tab, id }); }
+    catch(e){   // no se borró: vuelve a la lista (auditoría 10/12)
+        if (quitado) arr.splice(Math.min(idx, arr.length), 0, quitado);
+        if (tab==='Pedidos') pintarPedidos(pedidos); else pintarSeguimientos(seguimientos);
+        alert('No se pudo eliminar en el servidor.');
+    }
 }
 
 // ─── PEDIDOS ────────────────────────────────────────────────────
@@ -3233,7 +3259,7 @@ function sheetKeyDe(nombre){ const n=norm(nombre); const cat=(window.SANOU_PRODU
 function filaProd(nombre){ const k=sheetKeyDe(nombre); return (productos||[]).find(x=>norm(x.nombre)===k); }
 // Precio de venta: usa el Precio normal; si está en 0/vacío, cae al Precio ML.
 function precioDe(nombre){ const p=filaProd(nombre); if(!p) return 0; return numAR(p.precio) || numAR(p.ml); }
-function costoUsdDe(nombre){ const p=filaProd(nombre); return p?(parseFloat(String(p.costousd||'').replace(/[^\d.]/g,''))||0):0; }
+function costoUsdDe(nombre){ const p=filaProd(nombre); return p?(usdAR(p.costousd)||0):0; }
 // Stock de un producto según la planilla: true / false, o null si no está en la planilla (no lo marcamos).
 function stockDe(nombre){ const p=filaProd(nombre); return p ? !!p.stock : null; }
 // Ganancia de un pedido: venta − costo (costo USD × dólar × cantidad). medible=false si falta algún costo.
@@ -3364,12 +3390,16 @@ function renderPedidoItems(){
     // Autocompletar el "Total a cobrar" con el subtotal mientras no lo hayan editado a mano.
     const tot=document.getElementById('pdMontoInput');
     if(tot && !pedidoMontoManual) tot.value = monto ? montoTxt(monto) : '';
+    // Editando un pedido con total guardado: si cambian los productos, el total se mueve por la diferencia (conserva el descuento).
+    else if(tot && pedidoBase && monto !== pedidoBase.sub) tot.value = montoTxt(Math.max(0, pedidoBase.monto + monto - pedidoBase.sub));
     actualizarDescuento();
 }
 let pedidoMontoManual = false;
+let pedidoBase = null;   // {monto, sub}: total guardado y subtotal de los productos al abrir (auditoría 10/12)
+let pedidoCid = '';      // id fijo del alta: un reintento no duplica el pedido
 let pedidoDesdeCot = null;   // cotización que se está pasando a pedido (se borra al guardar)
 function montoEditadoManual(){
-    pedidoMontoManual = true;
+    pedidoMontoManual = true; pedidoBase = null;   // lo escribieron a mano: manda lo que pusieron
     const inp=document.getElementById('pdMontoInput'); if(!inp) return;
     const dig=inp.value.replace(/[^\d]/g,'');
     inp.value = dig ? montoTxt(dig) : '';
@@ -3415,6 +3445,8 @@ function abrirFormPedido(id, prefill){
         pedidoMontoManual = !!(id && p.monto);   // al editar, respetar el total guardado (puede tener descuento)
         pedidoDesdeCot = (!id && prefill && prefill._cotId) ? prefill : null;
         if (pedidoDesdeCot && p.monto) pedidoMontoManual = true;   // respetar el total cotizado (puede tener descuento)
+        pedidoBase = (pedidoMontoManual && numAR(p.monto)) ? { monto: numAR(p.monto), sub: pedidoItems.reduce((s,it)=>s+precioDe(it.nombre)*it.cantidad,0) } : null;
+        pedidoCid = id ? '' : cidNuevo();
         const conEnvio=(p.envio==='Sí'), envCobr=(p.enviocobrado==='Sí');
         document.getElementById('modalTitulo').textContent = id?'Editar pedido':(pedidoDesdeCot?'Pasar presupuesto a pedido':'Nuevo pedido');
         document.getElementById('modalBody').innerHTML = `
@@ -3494,7 +3526,7 @@ async function guardarPedido(e,id){
         clienteNombre = nombreNuevo;
         clienteTel = limpiarTel(clienteTel);
         try {
-            const rc = await crmW({ action:'add', tab:'Clientes', nombre:clienteNombre, telefono:clienteTel, origen:'pedido' });
+            const rc = await crmW({ action:'add', tab:'Clientes', nombre:clienteNombre, telefono:clienteTel, origen:'pedido', ...(pedidoCid ? { cid: pedidoCid + 'k' } : {}) });
             clienteId = (rc&&rc.id) || '';
             // Sumarlo a la lista local para que aparezca al instante en Clientes.
             clientes.unshift({ id: clienteId||('tmp'+Date.now()), fecha:'', nombre:clienteNombre, telefono:clienteTel, origen:'pedido' });
@@ -3502,8 +3534,9 @@ async function guardarPedido(e,id){
         } catch(err){ /* si falla el alta del cliente, igual guardamos el pedido con el nombre escrito */ }
     } else {
         // Cliente existente elegido en el select: guardamos su ID permanente.
-        const cliObj = clientes.find(x => norm(x.nombre) === norm(clienteNombre));
-        if (cliObj) clienteId = cliObj.id;
+        const orig = id ? pedidos.find(x => x.id === id) : null;
+        if (orig && orig.clienteid && norm(orig.cliente) === norm(clienteNombre)) clienteId = orig.clienteid;   // mismo cliente: no cambiarlo por otro homónimo (auditoría 10/12)
+        else { const cliObj = clientes.find(x => norm(x.nombre) === norm(clienteNombre)); if (cliObj) clienteId = cliObj.id; }
     }
     const detalle = pedidoItems.map(it=>it.cantidad+'x '+it.nombre).join(', ');
     const subtotal = pedidoItems.reduce((s,it)=>s+precioDe(it.nombre)*it.cantidad,0);
@@ -3521,7 +3554,7 @@ async function guardarPedido(e,id){
     try {
         let pedGuardado;
         if(id){ await crmW({action:'update',tab:'Pedidos',id,...datos}); const c=pedidos.find(x=>x.id===id); if(c)Object.assign(c,datos); pedGuardado=c||{id,...datos}; }
-        else { const r=await crmW({action:'add',tab:'Pedidos',...datos}); pedGuardado={id:(r&&r.id)||'tmp'+Date.now(),fecha:'',...datos}; pedidos.unshift(pedGuardado); }
+        else { const r=await crmW({action:'add',tab:'Pedidos',...(pedidoCid?{cid:pedidoCid}:{}),...datos}); pedGuardado={id:(r&&r.id)||'tmp'+Date.now(),fecha:'',...datos}; pedidos.unshift(pedGuardado); }
         // Si el pedido queda Entregado, borrar el presupuesto de ese cliente (venta concretada).
         if (estPed(datos.estado)==='Entregado') { try { await borrarCotizacionesDeCliente(pedGuardado); } catch(e){} }
         // Venía de una cotización: ya es pedido, así que deja de figurar como cotización.
