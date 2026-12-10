@@ -420,6 +420,7 @@ function pintarDashboard(){
         const pedMes = pedidos.filter(p => { const f = parseFechaCRM(p.fecha); return f && f >= iniMes; });
         let gan = 0, medibles = 0;
         pedMes.forEach(p => { const g = gananciaPedido(p); if (g.medible && g.venta > 0) { gan += g.ganancia; medibles++; } });
+        setTimeout(congelarCostos, 1500);
         if (!dolarValor()) { val.textContent = '—'; sub.textContent = 'sin cotización del dólar'; if (hv) { hv.textContent = '—'; hs.textContent = 'sin cotización del dólar'; } return; }
         val.textContent = fmtMoney(gan);
         val.classList.toggle('negativa', gan < 0);   // verde si gana, rojo si pierde
@@ -3263,11 +3264,30 @@ function costoUsdDe(nombre){ const p=filaProd(nombre); return p?(usdAR(p.costous
 // Stock de un producto según la planilla: true / false, o null si no está en la planilla (no lo marcamos).
 function stockDe(nombre){ const p=filaProd(nombre); return p ? !!p.stock : null; }
 // Ganancia de un pedido: venta − costo (costo USD × dólar × cantidad). medible=false si falta algún costo.
-function gananciaPedido(p){
+// Costo de hoy (costo USD × dólar actual) de los productos de un pedido.
+function costoHoyPedido(p){
     const dv = dolarValor();
     const items = parseDetalle(p.detalle);
     let costo = 0, medible = items.length > 0 && dv > 0;
     items.forEach(it => { const cu = costoUsdDe(it.nombre); if (!cu) medible = false; costo += cu * dv * (it.cantidad || 1); });
+    return { costo: Math.round(costo), medible };
+}
+// Congela el costo de los pedidos que todavía no lo tienen (una vez por sesión, en segundo plano).
+// Así la ganancia de cada venta queda con el costo y el dólar de ese momento (pedido de Nicolás 10/12/2026).
+let _congelando = false;
+async function congelarCostos(){
+    if (_congelando || !dolarValor() || !(productos || []).length) return; _congelando = true;
+    for (const p of pedidos.slice()) {
+        if (numAR(p.costo) > 0 || String(p.id || '').startsWith('tmp')) continue;
+        const c = costoHoyPedido(p); if (!c.medible || !c.costo) continue;
+        try { await crmW({ action:'update', tab:'Pedidos', id:p.id, costo:String(c.costo) }); p.costo = String(c.costo); } catch(e){ break; }
+    }
+    cacheSet('pedidos', pedidos);
+}
+function gananciaPedido(p){
+    const congelado = numAR(p.costo);
+    const hoy = congelado > 0 ? null : costoHoyPedido(p);
+    const costo = congelado > 0 ? congelado : hoy.costo, medible = congelado > 0 ? true : hoy.medible;
     const venta = numAR(p.monto);   // solo productos: el envío cobrado se le paga al transporte, no es ganancia
     // Comisión real de Mercado Pago: lo cobrado (productos + envío) menos lo que te queda neto (dato del pago).
     const neto = String(p.pagodet || '').match(/te queda \$([\d.]+)/);
@@ -3547,6 +3567,9 @@ async function guardarPedido(e,id){
     const envCobr = (envio==='Sí' && document.getElementById('pdEnvioCobr').checked)?'Sí':'No';
     const envMonto = envCobr==='Sí' ? String(val('pdEnvioMonto').replace(/[^\d]/g,'')) : '';
     const datos={ cliente:clienteNombre, fecha:val('pdFecha'), telefono:clienteTel, detalle, monto:String(monto), estado:val('pdEstado'), notas:val('pdNotas'), envio, enviocobrado:envCobr, enviomonto:envMonto };
+    // Costo congelado: al cargar el pedido o si cambian los productos, se guarda el costo de hoy; si no, queda el que tenía.
+    const pedOrig = id ? pedidos.find(x => x.id === id) : null;
+    if (!pedOrig || pedOrig.detalle !== detalle || !(numAR(pedOrig.costo) > 0)) { const ch = costoHoyPedido({ detalle }); if (ch.medible && ch.costo) datos.costo = String(ch.costo); }
     // ID permanente del cliente: ata el pedido al cliente aunque después cambie nombre/teléfono.
     if (!clienteId && pedidoDesdeCot && pedidoDesdeCot.clienteid && norm(pedidoDesdeCot.cliente)===norm(clienteNombre)) clienteId = pedidoDesdeCot.clienteid;
     if (clienteId) datos.clienteid = clienteId;
