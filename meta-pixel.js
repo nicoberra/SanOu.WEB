@@ -72,7 +72,10 @@
 // Para activarlo alcanza con poner el ID del proyecto de Clarity en CLARITY_ID.
 (function () {
     var CLARITY_ID = 'zqmk7imgwu';
-    if (!CLARITY_ID || window.clarity || /panel|checkout|pago|gracias|carrito|cuenta|mayorista/i.test(location.pathname)) return;
+    if (!CLARITY_ID || window.clarity || /panel|checkout|pago|gracias|carrito|cuenta|mayorista|arrepentimiento|lista/i.test(location.pathname)) return;
+    // El carrito, la cuenta y los formularios se abren encima de páginas comunes: se ocultan enteros en las grabaciones.
+    function ocultarClarity() { document.querySelectorAll('#cartSidebar,#cuentaPanel,form,[id^="ck"],.lead,.modal').forEach(function (e) { e.setAttribute('data-clarity-mask', 'true'); }); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ocultarClarity); else ocultarClarity();
     (function (c, l, a, r, i, t, y) {
         c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
         t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
