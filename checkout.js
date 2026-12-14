@@ -190,10 +190,11 @@
         const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('sanou::cuenta::' + String(email).trim().toLowerCase()), iterations: 150000, hash: 'SHA-256' }, key, 256);
         return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
-    function sesionCuenta() { try { return JSON.parse(ls.get('sanou_cta') || 'null'); } catch (e) { return null; } }
+    // La sesión de la cuenta vive solo en sessionStorage (se borra al cerrar la pestaña).
+    function sesionCuenta() { try { return JSON.parse(sessionStorage.getItem('sanou_cta') || 'null'); } catch (e) { return null; } }
     function guardarCuenta(c, clave) {
         ls.set('kl_name', c.nombre || ''); ls.set('kl_email', c.email || ''); ls.set('kl_phone', c.telefono || '');
-        ls.set('sanou_cta', JSON.stringify({ email: c.email, clave }));
+        try { sessionStorage.setItem('sanou_cta', JSON.stringify({ email: c.email, clave })); } catch (e) {}
     }
     function pintarCuenta() {
         const s = sesionCuenta();
@@ -403,7 +404,7 @@
         $('ckLogBtn').addEventListener('click', entrarCuenta);
         $('ckLogPass').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); entrarCuenta(); } });
         $('ckSalir').addEventListener('click', () => {
-            try { ['sanou_cta', 'kl_name', 'kl_email', 'kl_phone'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+            try { ['kl_name', 'kl_email', 'kl_phone'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sanou_cta'); } catch (e) {}
             $('ckNombre').value = ''; $('ckEmail').value = ''; $('ckTel').value = '';
             st.cuenta = 'sin'; document.querySelector('input[name="cuenta"][value="sin"]').checked = true; pintarCuenta();
         });

@@ -212,7 +212,8 @@ async function hashClave(email, pass) {
 }
 function guardarSesionCliente(c, clave) {
     // Sesión de la cuenta (email + contraseña encriptada): la usa "Mis compras" y el checkout.
-    if (clave) localStorage.setItem('sanou_cta', JSON.stringify({ email: c.email || '', clave }));
+    // Solo en sessionStorage: se borra al cerrar la pestaña (no queda guardada en el celu).
+    if (clave) { try { sessionStorage.setItem('sanou_cta', JSON.stringify({ email: c.email || '', clave })); } catch (e) {} }
     localStorage.setItem('kl_email', c.email || '');
     localStorage.setItem('kl_name', c.nombre || '');
     localStorage.setItem('kl_phone', c.telefono || '');
@@ -359,7 +360,8 @@ function renderCuenta() {
 }
 
 // ─── MIS COMPRAS (14/12/2026): pedidos de la web guardados en el CRM, por email + contraseña ───
-function _sesionCta() { try { return JSON.parse(localStorage.getItem('sanou_cta') || 'null'); } catch (e) { return null; } }
+try { localStorage.removeItem('sanou_cta'); } catch (e) {}   // limpieza: versión del 14/12 que la guardaba de forma permanente
+function _sesionCta() { try { return JSON.parse(sessionStorage.getItem('sanou_cta') || 'null'); } catch (e) { return null; } }
 function _escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 async function verMisCompras(claveNueva) {
     const body = document.getElementById('cuentaBody');
@@ -383,11 +385,11 @@ async function verMisCompras(claveNueva) {
     try {
         const r = await crmJsonp({ action: 'mis_pedidos', tab: 'Pedidos', email: s.email, clave: s.clave });
         if (!r || !r.ok) {
-            localStorage.removeItem('sanou_cta');
+            try { sessionStorage.removeItem('sanou_cta'); } catch (e) {}
             body.innerHTML = `<div class="panel-empty"><p>${_escH((r && r.error) || 'No pudimos ver tus compras.')}</p></div><button class="cuenta-completar" onclick="verMisCompras()">Probar de nuevo</button>`;
             return;
         }
-        localStorage.setItem('sanou_cta', JSON.stringify(s));
+        try { sessionStorage.setItem('sanou_cta', JSON.stringify(s)); } catch (e) {}
         const lista = r.pedidos || [];
         body.innerHTML = `
             <button class="cuenta-volver" onclick="renderCuenta()"><i class="fas fa-arrow-left"></i> Mi cuenta</button>
@@ -453,7 +455,8 @@ function registrarCliente(e) {
 }
 
 function cerrarSesionCliente() {
-    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad','sanou_cta'].forEach(k => localStorage.removeItem(k));
+    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad'].forEach(k => localStorage.removeItem(k));
+    try { sessionStorage.removeItem('sanou_cta'); } catch (e) {}
     klUserEmail = null; klUserName = null;
     actualizarSeccionRegistro();
     actualizarBotonCuenta();
