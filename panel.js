@@ -1630,6 +1630,7 @@ function pintarProductos(lista, q) {
             ${gananciaTxt(p, parseInt(String(p.precio).replace(/[^\d]/g,''),10) || 0)}
             </div>
             ${bloqueMayProd(p, m)}
+            ${cp ? bloqueDescProd(cp) : ''}
             ${!cp && borradoDe(p.nombre) ? `<div class="prod-borrado"><span><i class="fas fa-eye-slash"></i> Sacado de la web</span>
                 <button class="prod-fotos-btn" onclick="restaurarProducto(${borradoDe(p.nombre).id})"><i class="fas fa-rotate-left"></i> Volver a publicar</button></div>` : ''}
             ${cp ? `<div class="prod-rec-fila"><div class="prod-rec rec-cargando" id="rec-${i}" data-folder="${esc(fo)}"><i class="fas fa-spinner fa-spin"></i> Buscando recorte…</div>
@@ -1714,6 +1715,16 @@ function pintarRecBadge(el, tiene){
     else { el.classList.add('rec-no'); el.innerHTML = '<i class="fas fa-circle-xmark"></i> Sin recorte PNG'; }
 }
 // Copia el link directo a la ficha del producto en la web (abre ese producto solo).
+// Descripción del producto (la misma que ve el cliente en la web), para leerla desde el CRM (pedido de Nicolás 14/12/2026).
+function bloqueDescProd(cp){
+    const specs = (cp.allSpecs && cp.allSpecs.length ? cp.allSpecs : cp.specs) || [];
+    const desc = String(cp.desc || '').trim();
+    return `<div class="prod-blk prod-desc"><p class="prod-blk-t"><i class="fas fa-align-left"></i> Descripción <small>la que ve el cliente en la web</small></p>
+        ${desc ? `<p class="prod-desc-txt">${esc(desc)}</p>` : '<p class="prod-desc-txt prod-desc-vacia">Este producto todavía no tiene descripción.</p>'}
+        ${specs.length ? `<dl class="prod-desc-specs">${specs.map(x => `<div><dt>${esc(x.l)}</dt><dd>${esc(x.v)}</dd></div>`).join('')}</dl>` : ''}
+        <button type="button" class="prod-desc-edit" onclick="abrirFormProductoNuevo(${cp.id})"><i class="fas fa-pen"></i> ${desc ? 'Editar descripción' : 'Agregar descripción'}</button>
+    </div>`;
+}
 function copiarLinkProducto(id, btn){ copiarLink('https://sanou.com.ar/#producto-' + id, btn); }
 // Copia un link al portapapeles y el botón confirma "¡Link copiado!".
 function copiarLink(url, btn){ copiarTexto(url, btn, '¡Link copiado!'); }

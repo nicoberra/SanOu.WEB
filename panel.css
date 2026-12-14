@@ -1182,3 +1182,12 @@ button.prod-vendidos:active{transform:scale(.96)}
 .panel-nav-btn[data-sec]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .panel-nav.nav-ordenando{cursor:grabbing}
 .panel-nav-btn.nav-arrastrando{transform:scale(1.04);box-shadow:0 8px 22px rgba(0,0,0,.45);border-color:var(--am);color:#fff;position:relative;z-index:2;transition:transform .15s,box-shadow .15s}
+
+/* Descripción del producto en la ficha del CRM (14/12/2026) */
+.prod-desc-txt { margin: 6px 0 10px; font-size: .9rem; line-height: 1.55; color: #ddd; white-space: pre-line; }
+.prod-desc-vacia { color: #888; font-style: italic; }
+.prod-desc-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 0 0 10px; }
+.prod-desc-specs div { padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+.prod-desc-specs dt { font-size: .72rem; color: #999; }
+.prod-desc-specs dd { margin: 2px 0 0; font-size: .86rem; font-weight: 700; color: #fff; }
+.prod-desc-edit { background: none; border: none; padding: 0; color: var(--yellow, #FFD700); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
