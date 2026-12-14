@@ -210,7 +210,9 @@ async function hashClave(email, pass) {
         key, 256);
     return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-function guardarSesionCliente(c) {
+function guardarSesionCliente(c, clave) {
+    // Sesión de la cuenta (email + contraseña encriptada): la usa "Mis compras" y el checkout.
+    if (clave) localStorage.setItem('sanou_cta', JSON.stringify({ email: c.email || '', clave }));
     localStorage.setItem('kl_email', c.email || '');
     localStorage.setItem('kl_name', c.nombre || '');
     localStorage.setItem('kl_phone', c.telefono || '');
@@ -259,7 +261,7 @@ async function hacerLogin(e) {
     try {
         const clave = await hashClave(email, pass);
         const r = await crmJsonp({ action: 'login', tab: 'Clientes', email, clave });
-        if (r && r.ok) { guardarSesionCliente(r.cliente); }
+        if (r && r.ok) { guardarSesionCliente(r.cliente, clave); }
         else { err.textContent = (r && r.error) || 'No se pudo entrar.'; btn.disabled = false; btn.textContent = 'Entrar'; }
     } catch (x) { err.textContent = 'Error de conexión. Reintentá.'; btn.disabled = false; btn.textContent = 'Entrar'; }
 }
@@ -278,7 +280,7 @@ async function hacerRegistro(e) {
         const r = await crmJsonp({ action: 'registrar', tab: 'Clientes', nombre, email, telefono: tel, empresa, clave });
         if (r && r.ok) {
             klPush(['identify', { '$email': email, '$first_name': nombre, '$phone_number': tel }]);
-            guardarSesionCliente(r.cliente);
+            guardarSesionCliente(r.cliente, clave);
         } else { err.textContent = (r && r.error) || 'No se pudo crear la cuenta.'; btn.disabled = false; btn.textContent = 'Crear mi cuenta'; }
     } catch (x) { err.textContent = 'Error de conexión. Reintentá.'; btn.disabled = false; btn.textContent = 'Crear mi cuenta'; }
 }
@@ -347,12 +349,68 @@ function renderCuenta() {
         <button class="cuenta-completar${faltaTel ? '' : ' cuenta-ghost'}" onclick="editarCuenta()">
             ${faltaTel ? 'Completar mis datos' : 'Editar mis datos'}
         </button>
+        <button class="cuenta-completar" onclick="verMisCompras()"><i class="fas fa-receipt"></i> Mis compras</button>
         <div class="cuenta-acciones">
             <button onclick="closeCuenta(); openFavs();"><i class="fas fa-heart"></i> Mis favoritos</button>
             <button onclick="closeCuenta(); openOrders();"><i class="fas fa-history"></i> Mis pedidos</button>
         </div>
         <button class="cuenta-logout" onclick="cerrarSesionCliente()"><i class="fas fa-sign-out-alt"></i> Cerrar sesión</button>
     `;
+}
+
+// ─── MIS COMPRAS (14/12/2026): pedidos de la web guardados en el CRM, por email + contraseña ───
+function _sesionCta() { try { return JSON.parse(localStorage.getItem('sanou_cta') || 'null'); } catch (e) { return null; } }
+function _escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+async function verMisCompras(claveNueva) {
+    const body = document.getElementById('cuentaBody');
+    if (!body) return;
+    const email = localStorage.getItem('kl_email') || '';
+    let s = _sesionCta();
+    if (claveNueva) s = { email, clave: claveNueva };
+    if (!s || !s.clave || String(s.email).toLowerCase() !== email.toLowerCase()) {
+        // Sesión vieja (sin contraseña guardada): se pide una vez.
+        body.innerHTML = `
+            <p class="cuenta-intro">Para ver tus compras, confirmá tu contraseña.</p>
+            <form class="cuenta-form" onsubmit="confirmarClaveCompras(event)">
+                <input type="password" id="acPass" placeholder="Contraseña *" required autocomplete="current-password">
+                <div class="cuenta-err" id="acErr"></div>
+                <button type="submit" class="cuenta-submit" id="acBtn">Ver mis compras</button>
+                <span class="cuenta-legal"><a href="#" onclick="event.preventDefault(); renderCuenta();">Volver</a></span>
+            </form>`;
+        return;
+    }
+    body.innerHTML = '<div class="panel-empty"><i class="fas fa-spinner fa-spin"></i><p>Buscando tus compras…</p></div>';
+    try {
+        const r = await crmJsonp({ action: 'mis_pedidos', tab: 'Pedidos', email: s.email, clave: s.clave });
+        if (!r || !r.ok) {
+            localStorage.removeItem('sanou_cta');
+            body.innerHTML = `<div class="panel-empty"><p>${_escH((r && r.error) || 'No pudimos ver tus compras.')}</p></div><button class="cuenta-completar" onclick="verMisCompras()">Probar de nuevo</button>`;
+            return;
+        }
+        localStorage.setItem('sanou_cta', JSON.stringify(s));
+        const lista = r.pedidos || [];
+        body.innerHTML = `
+            <button class="cuenta-volver" onclick="renderCuenta()"><i class="fas fa-arrow-left"></i> Mi cuenta</button>
+            <h3 class="cuenta-subtit">Mis compras</h3>
+            ${lista.length ? lista.map(o => `
+                <div class="order-card">
+                    <div class="order-card-header">
+                        <span class="order-date"><i class="fas fa-clock"></i> ${_escH(o.fecha)}</span>
+                        <span class="order-total">${o.monto ? fmt(o.monto) : ''}</span>
+                    </div>
+                    <p class="order-det">${_escH(o.detalle)}</p>
+                    <div class="order-meta">${o.estado ? `<span class="order-estado">${_escH(o.estado)}</span>` : ''}${o.pago ? `<span>${_escH(o.pago)}</span>` : ''}${o.entrega ? `<span>${_escH(o.entrega)}</span>` : ''}</div>
+                </div>`).join('') : '<div class="panel-empty"><i class="fas fa-inbox"></i><p>Todavía no tenés compras con este email.</p></div>'}`;
+    } catch (x) {
+        body.innerHTML = '<div class="panel-empty"><p>Error de conexión. Probá de nuevo.</p></div><button class="cuenta-completar" onclick="verMisCompras()">Reintentar</button>';
+    }
+}
+async function confirmarClaveCompras(e) {
+    e.preventDefault();
+    const btn = document.getElementById('acBtn');
+    btn.disabled = true; btn.textContent = 'Verificando…';
+    const clave = await hashClave(localStorage.getItem('kl_email') || '', document.getElementById('acPass').value);
+    verMisCompras(clave);
 }
 
 function editarCuenta() {
@@ -395,7 +453,7 @@ function registrarCliente(e) {
 }
 
 function cerrarSesionCliente() {
-    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad'].forEach(k => localStorage.removeItem(k));
+    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad','sanou_cta'].forEach(k => localStorage.removeItem(k));
     klUserEmail = null; klUserName = null;
     actualizarSeccionRegistro();
     actualizarBotonCuenta();

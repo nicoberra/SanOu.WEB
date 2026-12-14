@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="checkout.css?v=20261123a">
+    <link rel="stylesheet" href="checkout.css?v=20261214a">
 </head>
 <body>
 <header class="ck-header">
@@ -69,6 +69,34 @@
             <!-- 2. Datos -->
             <fieldset class="ck-card">
                 <legend><span class="ck-paso">2</span> Tus datos</legend>
+                <!-- Cuenta (14/12/2026): opcional. Sin cuenta se compra igual; con cuenta quedan los datos guardados y se ven las compras. -->
+                <div class="ck-cuenta" id="ckCuenta">
+                    <div class="ck-cuenta-tabs" role="radiogroup" aria-label="Cuenta">
+                        <label><input type="radio" name="cuenta" value="sin" checked><span>Sin cuenta</span></label>
+                        <label><input type="radio" name="cuenta" value="crear"><span>Crear cuenta</span></label>
+                        <label><input type="radio" name="cuenta" value="entrar"><span>Tengo cuenta</span></label>
+                    </div>
+                    <p class="ck-cuenta-txt" id="ckCuentaTxt">No hace falta cuenta para comprar. Si la creás, guardamos tus datos y ves tus compras en "Mi cuenta".</p>
+                    <div class="ck-campos" id="ckEntrar" hidden>
+                        <div class="ck-campo">
+                            <label for="ckLogEmail">Email</label>
+                            <input id="ckLogEmail" type="email" autocomplete="email" maxlength="80" placeholder="tu@email.com">
+                        </div>
+                        <div class="ck-campo">
+                            <label for="ckLogPass">Contraseña</label>
+                            <input id="ckLogPass" type="password" autocomplete="current-password" maxlength="60">
+                        </div>
+                        <div class="ck-campo ck-campo--ancho">
+                            <button type="button" class="ck-btn-sec" id="ckLogBtn">Entrar y completar mis datos</button>
+                            <span class="ck-cuenta-err" id="ckLogErr" role="alert"></span>
+                        </div>
+                    </div>
+                    <div class="ck-cuenta-ok" id="ckLogueado" hidden>
+                        <i class="fas fa-user-check" aria-hidden="true"></i>
+                        <span>Comprás con tu cuenta <b id="ckLogueadoMail"></b></span>
+                        <button type="button" id="ckSalir">No soy yo</button>
+                    </div>
+                </div>
                 <div class="ck-campos">
                     <div class="ck-campo ck-campo--ancho">
                         <label for="ckNombre">Nombre y apellido <i>*</i></label>
@@ -81,6 +109,10 @@
                     <div class="ck-campo">
                         <label for="ckEmail">Email <i>*</i></label>
                         <input id="ckEmail" name="email" type="email" autocomplete="email" required maxlength="80" placeholder="tu@email.com">
+                    </div>
+                    <div class="ck-campo ck-campo--ancho" id="ckPassWrap" hidden>
+                        <label for="ckPass">Elegí una contraseña <i>*</i></label>
+                        <input id="ckPass" type="password" autocomplete="new-password" minlength="6" maxlength="60" placeholder="Mínimo 6 caracteres">
                     </div>
                 </div>
                 <label class="ck-check"><input type="checkbox" id="ckFactA"> <span><b>Necesito factura A</b><small>Para empresas o responsables inscriptos. Si no la marcás, va factura a consumidor final.</small></span></label>
@@ -247,7 +279,7 @@
 </main>
 
 <script src="utm.js?v=20261104a"></script>
-<script src="checkout.js?v=20261127a"></script>
+<script src="checkout.js?v=20261214a"></script>
     <nav class="pie-legal" aria-label="Información legal" style="max-width:1100px;margin:0 auto;padding:18px 16px 26px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;font:500 13px/1.4 Inter,system-ui,sans-serif;text-align:center">
         <a href="/terminos.html" style="color:#9aa0a6;text-decoration:none">Términos y Condiciones</a>
         <a href="/privacidad.html" style="color:#9aa0a6;text-decoration:none">Política de Privacidad</a>

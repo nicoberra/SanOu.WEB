@@ -288,3 +288,28 @@ body { font-size: 14px; }
 @media (hover: hover) { .ck-sug-btn:hover { filter: brightness(1.08); } }
 .ck-sug-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ck-sug-btn { transition: none; } }
+
+/* ── Cuenta en el checkout (14/12/2026) ── */
+.ck-cuenta { margin-bottom: 16px; }
+.ck-cuenta-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--black-3); border: 1px solid rgba(255,255,255,.08); }
+.ck-cuenta-tabs label { position: relative; cursor: pointer; }
+.ck-cuenta-tabs input { position: absolute; opacity: 0; pointer-events: none; }
+.ck-cuenta-tabs span { display: block; white-space: nowrap; text-align: center; padding: 10px 4px; border-radius: 10px; font-size: .86rem; font-weight: 700; color: #bbb; transition: background-color .2s ease, color .2s ease; }
+.ck-cuenta-tabs input:checked + span { background: var(--yellow); color: #111; }
+.ck-cuenta-tabs input:focus-visible + span { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.ck-cuenta-txt { margin: 10px 2px 0; font-size: .84rem; color: #9a9a9a; line-height: 1.45; }
+#ckEntrar { margin-top: 12px; }
+.ck-btn-sec { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--yellow); background: transparent; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.ck-btn-sec:disabled { opacity: .6; cursor: wait; }
+.ck-cuenta-err { display: block; margin-top: 8px; color: #ff6b6b; font-size: .85rem; }
+.ck-cuenta-ok { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: rgba(74,222,128,.08); border: 1px solid rgba(74,222,128,.35); color: #ddd; font-size: .9rem; }
+.ck-cuenta-ok i { color: #4ade80; }
+.ck-cuenta-ok button { margin-left: auto; background: none; border: none; color: #aaa; text-decoration: underline; font: inherit; font-size: .82rem; cursor: pointer; }
+@media (max-width: 420px) { .ck-cuenta-tabs span { font-size: .78rem; padding: 10px 2px; } }
+@media (max-width: 360px) {
+    .ck-cuenta-tabs span { font-size: .7rem; padding: 10px 1px; }
+    /* Celus de 320 px: la tarjeta de transferencia se salía de la pantalla */
+    .ck-opcion { gap: 8px; padding: 12px 10px; }
+    .ck-opcion-ico { display: none; }
+}
+.ck-opcion-txt { min-width: 0; }

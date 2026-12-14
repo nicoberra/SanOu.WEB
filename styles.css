@@ -5714,3 +5714,11 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 /* Carrito sin "Pedir presupuesto" (14/12/2026): "Finalizar compra" es el botón principal y "Vaciar carrito" queda abajo, discreto. */
 .btn-vaciar.btn-vaciar-chico { display: block; width: 100%; margin-top: 8px; padding: 10px; background: transparent; border: none; color: var(--gray-light, #aaa); font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .btn-vaciar.btn-vaciar-chico:hover { background: transparent; color: #fff; }
+
+/* Mis compras (panel Mi cuenta, 14/12/2026) */
+.cuenta-volver { background: none; border: none; color: #aaa; font: inherit; font-size: .85rem; cursor: pointer; padding: 0 0 10px; }
+.cuenta-subtit { color: #fff; font-size: 1.1rem; margin: 0 0 12px; }
+.order-det { color: #ddd; font-size: .88rem; line-height: 1.45; margin: 8px 0; white-space: pre-line; }
+.order-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-meta span { font-size: .75rem; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); color: #bbb; }
+.order-meta .order-estado { background: rgba(255,215,0,.12); color: var(--yellow); font-weight: 700; }

@@ -182,6 +182,51 @@
         else if (e) e.remove();
         return !msg;
     }
+    // ── Cuenta (opcional) ──
+    // Misma contraseña encriptada que "Mi cuenta" de la tienda (PBKDF2): el texto plano nunca sale del celu.
+    async function hashClave(email, pass) {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('sanou::cuenta::' + String(email).trim().toLowerCase()), iterations: 150000, hash: 'SHA-256' }, key, 256);
+        return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function sesionCuenta() { try { return JSON.parse(ls.get('sanou_cta') || 'null'); } catch (e) { return null; } }
+    function guardarCuenta(c, clave) {
+        ls.set('kl_name', c.nombre || ''); ls.set('kl_email', c.email || ''); ls.set('kl_phone', c.telefono || '');
+        ls.set('sanou_cta', JSON.stringify({ email: c.email, clave }));
+    }
+    function pintarCuenta() {
+        const s = sesionCuenta();
+        $('ckLogueado').hidden = !s;
+        document.querySelector('.ck-cuenta-tabs').hidden = !!s;
+        $('ckCuentaTxt').hidden = !!s;
+        if (s) { $('ckLogueadoMail').textContent = s.email; st.cuenta = 'logueado'; }
+        $('ckEntrar').hidden = st.cuenta !== 'entrar';
+        $('ckPassWrap').hidden = st.cuenta !== 'crear';
+        $('ckCuentaTxt').textContent = st.cuenta === 'crear' ? 'Con tus datos de abajo y una contraseña creamos tu cuenta al confirmar la compra.'
+            : st.cuenta === 'entrar' ? 'Entrá con tu cuenta y completamos tus datos solos.'
+            : 'No hace falta cuenta para comprar. Si la creás, guardamos tus datos y ves tus compras en "Mi cuenta".';
+    }
+    async function entrarCuenta() {
+        const email = $('ckLogEmail').value.trim(), pass = $('ckLogPass').value, err = $('ckLogErr'), btn = $('ckLogBtn');
+        err.textContent = '';
+        if (!email || !pass) { err.textContent = 'Escribí tu email y contraseña.'; return; }
+        btn.disabled = true; btn.textContent = 'Entrando…';
+        try {
+            const clave = await hashClave(email, pass);
+            const r = await jsonp({ action: 'login', tab: 'Clientes', email, clave });
+            if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo entrar.');
+            guardarCuenta(r.cliente, clave);
+            $('ckNombre').value = r.cliente.nombre || $('ckNombre').value;
+            $('ckEmail').value = r.cliente.email || email;
+            $('ckTel').value = r.cliente.telefono || $('ckTel').value;
+            pintarCuenta();
+        } catch (x) {
+            err.textContent = /timeout|network/.test(String(x.message)) ? 'No pudimos conectarnos. Probá de nuevo.' : x.message;
+        }
+        btn.disabled = false; btn.textContent = 'Entrar y completar mis datos';
+    }
+
     function validar() {
         const v = id => $(id).value.trim();
         const reglas = [
@@ -189,6 +234,7 @@
             ['ckTel', v('ckTel').replace(/\D/g, '').length >= 8 ? '' : 'Celular con código de área (ej: 11 2345-6789).'],
             ['ckEmail', /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('ckEmail')) ? '' : 'Revisá el email.']
         ];
+        if (st.cuenta === 'crear') reglas.push(['ckPass', $('ckPass').value.length >= 6 ? '' : 'La contraseña tiene que tener 6 caracteres o más.']);
         if ($('ckFactA').checked) reglas.push(
             ['ckRazon', v('ckRazon').length >= 3 ? '' : 'Razón social o nombre.'],
             ['ckCuit', cuitOk(v('ckCuit')) ? '' : 'Revisá el CUIT (11 números).'],
@@ -249,6 +295,16 @@
         const btn = $('ckBtn'), txt = $('ckBtnTxt').textContent;
         btn.disabled = true; $('ckBtnTxt').textContent = 'Procesando…';
         try {
+            // Crear cuenta (si la eligió): antes del pedido, así la cuenta queda con sus datos.
+            // Si no se puede (ej. el email ya existe), avisamos y no seguimos: puede entrar o comprar sin cuenta.
+            if (st.cuenta === 'crear') {
+                $('ckBtnTxt').textContent = 'Creando tu cuenta…';
+                const clave = await hashClave(datos.email, $('ckPass').value);
+                const rc = await jsonp({ action: 'registrar', tab: 'Clientes', nombre: datos.nombre, email: datos.email, telefono: datos.telefono, clave });
+                if (!rc || !rc.ok) throw new Error(((rc && rc.error) || 'No pudimos crear la cuenta.') + ' Si preferís, elegí "Sin cuenta" y comprá igual.');
+                guardarCuenta(rc.cliente, clave); st.cuenta = 'logueado'; pintarCuenta();
+                $('ckBtnTxt').textContent = 'Procesando…';
+            }
             const accion = st.pago === 'mp' ? 'mp_preferencia' : 'pedido_transferencia';
             const utm = window.sanouUtmParams ? window.sanouUtmParams() : {};   // campaña de origen (Instagram, etc.)
             const r = await jsonp(Object.assign({ action: accion, tab: 'Clientes', items: JSON.stringify(items), cid: cid(JSON.stringify(datos) + '|' + JSON.stringify(items) + '|' + st.pago)   /* todos los datos: si corrige algo y reintenta, es otro pedido (auditoría 24/11) */ }, utm, datos));
@@ -342,6 +398,16 @@
             else { st.zona = ''; onLocalidad(); if (norm($('ckLoc').value).length >= 3) cotizarEnvio(); }
             error('');
         }));
+        st.cuenta = sesionCuenta() ? 'logueado' : 'sin';
+        document.querySelectorAll('input[name="cuenta"]').forEach(r => r.addEventListener('change', () => { st.cuenta = r.value; pintarCuenta(); if (r.value === 'entrar') $('ckLogEmail').focus(); else if (r.value === 'crear') $('ckPass').focus(); }));
+        $('ckLogBtn').addEventListener('click', entrarCuenta);
+        $('ckLogPass').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); entrarCuenta(); } });
+        $('ckSalir').addEventListener('click', () => {
+            try { ['sanou_cta', 'kl_name', 'kl_email', 'kl_phone'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+            $('ckNombre').value = ''; $('ckEmail').value = ''; $('ckTel').value = '';
+            st.cuenta = 'sin'; document.querySelector('input[name="cuenta"][value="sin"]').checked = true; pintarCuenta();
+        });
+        pintarCuenta();
         $('ckFactA').addEventListener('change', () => { $('ckFact').hidden = !$('ckFactA').checked; if ($('ckFactA').checked) $('ckRazon').focus(); });
         $('ckLoc').addEventListener('input', onLocalidad);
         $('ckLoc').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cotizarEnvio(); } });
