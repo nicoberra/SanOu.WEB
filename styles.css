@@ -5702,3 +5702,11 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 .mf-garantia{display:flex;gap:10px;align-items:flex-start;margin:4px 0 0;padding:12px 14px;border:1px solid rgba(255,215,0,.28);background:rgba(255,215,0,.06);border-radius:10px;font-size:.84rem;line-height:1.45;color:#d6d6d6}
 .mf-garantia i{color:var(--yellow,#FFD700);margin-top:3px}
 .mf-garantia b{color:#fff}
+
+/* ══════════ Tarjetas de producto: el TEXTO siempre por encima de la foto (14/12/2026) ══════════
+   Pedido de Nicolás: las fotos/recortes pueden seguir sobresaliendo del recuadro (no se recortan),
+   pero el nombre, la medida, los precios y los botones quedan siempre ADELANTE; la foto pasa por detrás.
+   La foto base va en z-index 2 y el recorte en 3-4 (dentro de .product-media, que no arma capa propia),
+   así que el bloque de texto en z-index 5 queda arriba en todas las tarjetas. */
+.product-card .product-info { position: relative; z-index: 5; }
+.feat-card .feat-card-name { position: relative; z-index: 5; }
