@@ -615,7 +615,8 @@
                 const to = setTimeout(() => { cleanup(); resolve(null); }, 12000);
                 function cleanup() { clearTimeout(to); delete window[name]; s.remove(); }
                 window[name] = d => { cleanup(); resolve(d); };
-                s.onerror = () => { cleanup(); resolve(null); };
+                // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+                s.onerror = () => { cleanup(); fetch(url, { cache: 'no-store' }).then(r => r.json()).then(resolve, () => resolve(null)); };
                 s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + name;
                 document.body.appendChild(s);
             });

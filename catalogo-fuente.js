@@ -31,7 +31,14 @@ window.sanouTransferDeLista = function (lista) {
                 if (d && d.ok && typeof d.csv === 'string' && d.csv.indexOf('\n') > 0) resolve(d.csv);
                 else reject(new Error((d && d.error) || 'sin catálogo'));
             };
-            s.onerror = function () { limpiar(); reject(new Error('red')); };
+            // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+            s.onerror = function () {
+                limpiar();
+                fetch(EXEC + '?action=catalogo&tab=Clientes&_=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { if (d && d.ok && typeof d.csv === 'string' && d.csv.indexOf('\n') > 0) resolve(d.csv); else reject(new Error('sin catálogo')); })
+                    .catch(function () { reject(new Error('red')); });
+            };
             s.src = EXEC + '?action=catalogo&tab=Clientes&callback=' + cb + '&_=' + Math.floor(Date.now() / 60000);
             (document.body || document.head).appendChild(s);
         });

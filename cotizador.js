@@ -17,9 +17,13 @@ function cotizApi(params) {
         const qs = new URLSearchParams({ ...params, callback: cb, _: Date.now() });
         const s = document.createElement('script');
         const limpiar = () => { delete window[cb]; s.remove(); };
-        const to = setTimeout(() => { limpiar(); reject(new Error('timeout')); }, 20000);
+        // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+        const porFetch = motivo => fetch(COTIZ_URL + '?' + new URLSearchParams({ ...params, _: Date.now() }).toString(), { cache: 'no-store' })
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(resolve, () => reject(new Error(motivo)));
+        const to = setTimeout(() => { limpiar(); porFetch('timeout'); }, 20000);
         window[cb] = (data) => { clearTimeout(to); limpiar(); resolve(data); };
-        s.onerror = () => { clearTimeout(to); limpiar(); reject(new Error('red')); };
+        s.onerror = () => { clearTimeout(to); limpiar(); porFetch('red'); };
         s.src = COTIZ_URL + '?' + qs.toString();
         document.body.appendChild(s);
     });

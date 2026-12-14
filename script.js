@@ -192,12 +192,16 @@ function crmJsonp(params) {
     return new Promise((resolve, reject) => {
         const cb = 'cb_' + Date.now() + Math.floor(Math.random() * 100000);
         const s = document.createElement('script');
-        const to = setTimeout(() => { limpiar(); reject(new Error('timeout')); }, 15000);
+        // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+        const porFetch = motivo => fetch(CLIENTES_URL + '?' + new URLSearchParams(Object.assign({}, params, { web: _hp(), _: Date.now() })).toString(), { cache: 'no-store' })
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(resolve, () => reject(new Error(motivo)));
+        const to = setTimeout(() => { limpiar(); porFetch('timeout'); }, 15000);
         function limpiar() { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
         window[cb] = (data) => { limpiar(); resolve(data); };
         const usp = new URLSearchParams(Object.assign({}, params, { web: _hp(), callback: cb, _: Date.now() }));
         s.src = CLIENTES_URL + '?' + usp.toString();
-        s.onerror = () => { limpiar(); reject(new Error('network')); };
+        s.onerror = () => { limpiar(); porFetch('network'); };
         document.body.appendChild(s);
     });
 }

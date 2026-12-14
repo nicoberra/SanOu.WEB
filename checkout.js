@@ -269,12 +269,17 @@
         return new Promise((resolve, reject) => {
             const cb = 'ck_' + Date.now() + Math.floor(Math.random() * 1e5);
             const s = document.createElement('script');
-            const to = setTimeout(() => { fin(); reject(new Error('timeout')); }, 25000);
+            const hp = (document.querySelector('input[name="hp_campo"]') || {}).value || '';
+            // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+            // Es seguro reintentar: el pedido y el pago usan el mismo cid (el backend no duplica).
+            const porFetch = motivo => fetch(API + '?' + new URLSearchParams(Object.assign({}, params, { web: hp, _: Date.now() })).toString(), { cache: 'no-store' })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(resolve, () => reject(new Error(motivo)));
+            const to = setTimeout(() => { fin(); porFetch('timeout'); }, 25000);
             function fin() { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); }
             window[cb] = d => { fin(); resolve(d); };
-            const hp = (document.querySelector('input[name="hp_campo"]') || {}).value || '';
             s.src = API + '?' + new URLSearchParams(Object.assign({}, params, { web: hp, callback: cb, _: Date.now() })).toString();
-            s.onerror = () => { fin(); reject(new Error('network')); };
+            s.onerror = () => { fin(); porFetch('network'); };
             document.body.appendChild(s);
         });
     }

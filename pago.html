@@ -72,10 +72,14 @@
             return new Promise((resolve, reject) => {
                 const cb = 'cb_' + Date.now() + Math.floor(Math.random() * 1e5);
                 const s = document.createElement('script');
-                const to = setTimeout(() => { limpiar(); reject(new Error('timeout')); }, 15000);
+                // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+                const porFetch = motivo => fetch(CRM_URL + '?' + new URLSearchParams(Object.assign({}, params, { _: Date.now() })).toString(), { cache: 'no-store' })
+                    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(resolve, () => reject(new Error(motivo)));
+                const to = setTimeout(() => { limpiar(); porFetch('timeout'); }, 15000);
                 function limpiar() { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); }
                 window[cb] = d => { limpiar(); resolve(d); };
-                s.onerror = () => { limpiar(); reject(new Error('network')); };
+                s.onerror = () => { limpiar(); porFetch('network'); };
                 s.src = CRM_URL + '?' + new URLSearchParams(Object.assign({}, params, { callback: cb, _: Date.now() })).toString();
                 document.body.appendChild(s);
             });

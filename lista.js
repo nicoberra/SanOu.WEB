@@ -151,10 +151,16 @@
     function jsonp(params, ms) {
         return new Promise(function (resolve, reject) {
             var cb = 'lead_' + Date.now() + Math.floor(Math.random() * 1e5), s = document.createElement('script');
-            var to = setTimeout(function () { fin(); reject(new Error('timeout')); }, ms);
+            // Si un bloqueador (Brave, Edge/Firefox estricto, uBlock) corta el <script> de Google, se reintenta con fetch (14/12/2026).
+            var porFetch = function (motivo) {
+                fetch(EXEC + '?' + new URLSearchParams(Object.assign({}, params, { _: Date.now() })).toString(), { cache: 'no-store' })
+                    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(resolve, function () { reject(new Error(motivo)); });
+            };
+            var to = setTimeout(function () { fin(); porFetch('timeout'); }, ms);
             function fin() { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
             window[cb] = function (d) { fin(); resolve(d); };
-            s.onerror = function () { fin(); reject(new Error('red')); };
+            s.onerror = function () { fin(); porFetch('red'); };
             s.src = EXEC + '?' + new URLSearchParams(Object.assign({}, params, { callback: cb, _: Date.now() })).toString();
             document.body.appendChild(s);
         });
