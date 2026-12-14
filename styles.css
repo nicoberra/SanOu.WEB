@@ -5710,3 +5710,7 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
    así que el bloque de texto en z-index 5 queda arriba en todas las tarjetas. */
 .product-card .product-info { position: relative; z-index: 5; }
 .feat-card .feat-card-name { position: relative; z-index: 5; }
+
+/* Carrito sin "Pedir presupuesto" (14/12/2026): "Finalizar compra" es el botón principal y "Vaciar carrito" queda abajo, discreto. */
+.btn-vaciar.btn-vaciar-chico { display: block; width: 100%; margin-top: 8px; padding: 10px; background: transparent; border: none; color: var(--gray-light, #aaa); font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.btn-vaciar.btn-vaciar-chico:hover { background: transparent; color: #fff; }

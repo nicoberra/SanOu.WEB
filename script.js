@@ -1797,7 +1797,13 @@ function quickBuy(id) {
     // Compra rápida = pagar ya con Mercado Pago: suma el producto al carrito (si no estaba) y abre el pago.
     // Sin precio cargado no se puede cobrar online → sigue yendo a WhatsApp, como antes.
     const p = products.find(x => x.id === id);
-    if (!p || !(p.price > 0)) { _doQuickBuy(id); return; }
+    // Si los precios de la planilla todavía no llegaron, se espera a que carguen y se sigue a pagar
+    // (antes un toque rápido mandaba a WhatsApp porque el precio todavía estaba en 0).
+    if ((!p || !(p.price > 0)) && !_preciosListos && typeof _cargaPrecios !== 'undefined') {
+        _cargaPrecios.then(() => quickBuy(id)); return;
+    }
+    if (!p) return;
+    if (!(p.price > 0)) { _doQuickBuy(id); return; }
     if (typeof closeModal === 'function') { try { closeModal(); } catch (e) {} }
     if (!cart.some(i => i.id === id)) addToCart(id);
     irAFinalizarCompra();
@@ -1914,10 +1920,13 @@ async function loadPricesFromSheet() {
             const destRaw     = (f[4] || '').trim().toLowerCase();
 
             const priceVal    = precio      ? parseInt(precio.replace(/[$\.,]/g, ''))      : 0;
+            // Un precio menor a $100 en la planilla es un valor de relleno (ej. "$1"): se toma como vacío,
+            // así se usa el de Mercado Libre y el producto se puede comprar online (pedido de Nicolás, 14/12/2026).
+            const _precioOk   = priceVal >= 100;
             const oldPriceVal = oldPriceRaw ? parseInt(oldPriceRaw.replace(/[$\.,]/g, '')) : 0;
             // Planilla = precio con transferencia. Precio normal (web / Mercado Pago) = +10%, a la centena.
             const lista = v => (typeof window.sanouPrecioLista === 'function') ? window.sanouPrecioLista(v) : v;
-            if (priceVal > 0) {
+            if (_precioOk) {
                 product.precioTransfer = priceVal;
                 product.price = lista(priceVal);
                 product.oldPrice = oldPriceVal > product.price * 1.03 ? oldPriceVal : 0;   // "antes" solo si es al menos 3% mayor (si no, el tachado casi igual queda raro)
