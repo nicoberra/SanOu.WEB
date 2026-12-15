@@ -22,6 +22,7 @@
         .pdf-export-marco{position:absolute;left:0;top:0;width:780px;background:#fff;z-index:-1;pointer-events:none}
         .pdf-export-marco .cot-hoja{width:780px !important;max-width:780px !important;margin:0 !important}
     </style>
+    <script src="/medicion.js?v=20261215a"></script>
 </head>
 <body>
 
@@ -184,6 +185,13 @@
         const cli = (DATOS && DATOS.cliente && DATOS.cliente.razon) ? DATOS.cliente.razon : 'SanOu';
         const nombreArch = 'Cotizacion-' + (String(cli).replace(/[^\w\- ]/g,'').trim() || 'SanOu') + '-' + hoyISO() + '.pdf';
         const btn = document.getElementById('btnPDF');
+        // GTM: descargar presupuesto = lead (15/12/2026)
+        try {
+            if (window.sanouDL && DATOS) {
+                const its = (DATOS.items || []).map(i => ({ item_name: i.nombre, price: Math.round(Number(i.precioFinal) || 0), quantity: Number(i.cantidad) || 1, item_brand: 'San Ou' }));
+                window.sanouDL('generate_lead', { currency: 'ARS', value: its.reduce((s, i) => s + i.price * i.quantity, 0), items: its }, { lead_tipo: 'presupuesto', presupuesto_numero: DATOS.numero || '' });
+            }
+        } catch (e) {}
         if (typeof html2pdf === 'undefined'){ try{ window.print(); }catch(e){} return; }
         const txt = btn ? btn.textContent : '';
         if (btn){ btn.disabled = true; btn.textContent = 'Generando PDF…'; }
