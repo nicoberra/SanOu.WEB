@@ -5772,3 +5772,23 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
     .hero .hero-logo { width: min(200px, 56%); margin-bottom: 10px; }
     .hero .hero-inner { gap: 18px; }
 }
+
+/* Barra fija de compra en la ficha (celular). Aparece cuando los botones quedan arriba. */
+.mf-barra { display: none; }
+@media (max-width: 700px) {
+    .mf-barra {
+        display: flex; align-items: center; gap: 12px;
+        position: sticky; bottom: 0; z-index: 5;
+        margin: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        background: rgba(13, 13, 13, .96); border-top: 1px solid rgba(255, 255, 255, .1);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        transform: translateY(110%); opacity: 0; pointer-events: none;
+        transition: transform .28s cubic-bezier(.22, 1, .36, 1), opacity .2s;
+    }
+    .mf-barra.visible { transform: none; opacity: 1; pointer-events: auto; }
+    .mf-barra-precio { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; color: #fff; }
+    .mf-barra-precio b { font-size: 1.05rem; font-weight: 800; }
+    .mf-barra-precio small { font-size: .72rem; color: rgba(255, 255, 255, .6); }
+    .mf-barra .btn-comprar-ahora { margin-left: auto; flex: 0 0 auto; width: auto; min-height: 44px; padding: 0 18px; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) { .mf-barra { transition: none; } }

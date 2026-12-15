@@ -1164,6 +1164,25 @@ function precioFichaHTML(p) {
         : (_preciosListos ? '<div class="modal-consultar">Consultá el precio por WhatsApp</div>' : '<div class="modal-consultar mf-precio-cargando" aria-live="polite">Cargando precio…</div>');
     return precio + stockChipHTML(p);
 }
+// Barra fija de compra (solo celular): aparece cuando los botones de la ficha quedan fuera de la vista.
+function barraPrecioHTML(p) {
+    if (p.precioTransfer > 0 && p.price > p.precioTransfer) return `<b>${fmt(p.precioTransfer)}</b><small>por transferencia</small>`;
+    if (p.price > 0) return `<b>${fmt(p.price)}</b>`;
+    return '';
+}
+let _mfBarraObs = null;
+function activarBarraCompra() {
+    const modal = document.getElementById('productModal');
+    const barra = modal && modal.querySelector('.mf-barra'), botones = modal && modal.querySelector('.modal-buttons');
+    if (_mfBarraObs) { _mfBarraObs.disconnect(); _mfBarraObs = null; }
+    if (!barra || !botones || !('IntersectionObserver' in window)) return;
+    _mfBarraObs = new IntersectionObserver(([e]) => {
+        // Se muestra solo cuando los botones ya quedaron arriba (no antes de llegar a ellos).
+        const pasados = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds ? e.rootBounds.top : 0) + 10;
+        barra.classList.toggle('visible', pasados);
+    }, { root: modal, threshold: 0 });
+    _mfBarraObs.observe(botones);
+}
 function refrescarFichaAbierta() {
     const modal = document.getElementById('productModal');
     const m = (location.hash || '').match(/^#producto-(\d+)$/);
@@ -1171,6 +1190,8 @@ function refrescarFichaAbierta() {
     const p = products.find(x => x.id === parseInt(m[1], 10));
     const fila = modal.querySelector('.mf-precio-fila');
     if (p && fila) fila.innerHTML = precioFichaHTML(p);
+    const bp = modal.querySelector('.mf-barra-precio');
+    if (p && bp) bp.innerHTML = barraPrecioHTML(p);
 }
 
 function openModal(id) {
@@ -1222,9 +1243,15 @@ function openModal(id) {
                 </details>
             </div>
         </div>
+        <div class="mf-barra" aria-hidden="true">
+            <div class="mf-barra-precio">${barraPrecioHTML(p)}</div>
+            <button class="btn-quick-buy btn-comprar-ahora" tabindex="-1" onclick="quickBuy(${p.id})"><i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}</button>
+        </div>
     `;
     document.getElementById('modalOverlay').classList.add('active');
     document.getElementById('productModal').classList.add('active');
+    document.getElementById('productModal').scrollTop = 0;
+    activarBarraCompra();
     document.body.style.overflow = 'hidden';
     history.replaceState(null, '', '#producto-' + id);
 }
