@@ -11,6 +11,9 @@
         if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
         t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
     }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+    // Sin la configuración automática: en las fichas de producto (con datos estructurados) el lector automático
+    // de Meta se trababa y no salía NINGÚN evento, ni PageView (verificado 15/12/2026). Los eventos los mandamos nosotros.
+    fbq('set', 'autoConfig', false, '1127043932906305');
     fbq('init', '1127043932906305');
     fbq('track', 'PageView');
 
