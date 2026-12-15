@@ -14,6 +14,7 @@
     // Sin la configuración automática: en las fichas de producto (con datos estructurados) el lector automático
     // de Meta se trababa y no salía NINGÚN evento, ni PageView (verificado 15/12/2026). Los eventos los mandamos nosotros.
     fbq('set', 'autoConfig', false, '1127043932906305');
+    fbq.disablePushState = true;   // abrir/cerrar una ficha cambia la dirección: no contarlo como otra página vista
     fbq('init', '1127043932906305');
     fbq('track', 'PageView');
 
