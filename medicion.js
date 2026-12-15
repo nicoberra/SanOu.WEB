@@ -13,7 +13,8 @@
     w.dataLayer = w.dataLayer || [];
 
     // 1) GTM en todas las páginas públicas
-    if (!document.querySelector('script[src*="gtm.js?id=' + GTM_ID + '"]') && !w.google_tag_manager) {
+    // (gtag.js también crea window.google_tag_manager: se busca el ID del contenedor, no el objeto)
+    if (!document.querySelector('script[src*="gtm.js?id=' + GTM_ID + '"]') && !(w.google_tag_manager && w.google_tag_manager[GTM_ID])) {
         w.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
         var s = document.createElement('script'); s.async = true;
         s.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
