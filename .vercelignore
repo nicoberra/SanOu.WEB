@@ -2,3 +2,22 @@ tests/
 .github/
 .claude/
 *.gs
+# Documentos internos y archivos que la web no usa (no publicar en sanou.com.ar)
+Proyecto claudia/
+plan_contenido_instagram.md
+run-sync-hidden.vbs
+supabase/
+docs/
+mapa-editable/
+_prototipo/
+whatsapp-catalogo/
+posteos-instagram/
+*LOGO SAN OU.mp4
+STICKERS LISTO.png
+plancha_stickers_sanou.png
+*-original-backup.png
+Mascota Arg.png
+Mascota.png
+Banner cuentas.png
+QR web.png
+Catálogo de Productos — San Ou.pdf

@@ -832,6 +832,9 @@ function enConstruccion(sec) {
 }
 
 // ─── CLIENTES ───────────────────────────────────────────────────
+// Argumento seguro para onclick="fn(...)": JSON + escape HTML (el navegador decodifica
+// las entidades antes de ejecutar el onclick, así que esc() solo no alcanza).
+function jsArg(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, m =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -1038,7 +1041,7 @@ async function verCliente(id) {
             <div class="ficha-origen">${esWeb(c) ? '🌐 Registrado desde la web' : '✍️ Cargado por vos'}${esMayorista(c) ? ' · <span class="cli-may-badge"><i class="fas fa-handshake"></i> Mayorista a consignación</span>' : ''}</div>
         </div>
         <div class="ficha-acc">
-            <button class="panel-btn-add" onclick="abrirFormPedidoDesde('${esc(c.nombre)}','${esc(c.telefono)}')"><i class="fas fa-plus"></i> ${esMayorista(c) ? 'Dejarle mercadería' : 'Nuevo pedido'}</button>
+            <button class="panel-btn-add" onclick="abrirFormPedidoDesde(${jsArg(c.nombre)},${jsArg(c.telefono)})"><i class="fas fa-plus"></i> ${esMayorista(c) ? 'Dejarle mercadería' : 'Nuevo pedido'}</button>
             ${waLink(c.telefono, `¡Hola ${(c.nombre||'').split(' ')[0]}! Te escribo de San Ou 🔧.`) ? `<a class="cli-btn cli-wa" href="${waLink(c.telefono, `¡Hola ${(c.nombre||'').split(' ')[0]}! Te escribo de San Ou 🔧.`)}" target="_blank" rel="noopener" title="WhatsApp"><i class="fab fa-whatsapp"></i></a>` : ''}
             <button class="cli-btn" onclick="abrirFormCliente('${c.id}')" title="Editar"><i class="fas fa-pen"></i></button>
             <button class="cli-btn cli-del" onclick="cerrarModal(); borrarCliente('${c.id}')" title="Eliminar cliente"><i class="fas fa-trash"></i></button>
@@ -1091,7 +1094,7 @@ function pintarConsignacion(c, peds){
             <div class="consig-ped-top"><span>${p.fecha ? 'Desde el ' + esc(fechaTxt(p.fecha)) : 'En consignación'}</span><b>${montoTxt(p.monto) || '-'}</b></div>
             <ul>${itemsConsig(p).map(it => `<li><b>${it.cantidad}×</b> ${esc(it.nombre)}</li>`).join('')}</ul>
             <div class="consig-ped-acc">
-                <button type="button" class="panel-btn-add" onclick="abrirPagoConsig('${p.id}','${esc(String(c.id))}')"><i class="fas fa-hand-holding-dollar"></i> Registrar pago</button>
+                <button type="button" class="panel-btn-add" onclick="abrirPagoConsig('${p.id}',${jsArg(String(c.id))})"><i class="fas fa-hand-holding-dollar"></i> Registrar pago</button>
                 <button type="button" class="cli-btn" title="Editar" onclick="cerrarModal(); setTimeout(()=>abrirFormPedido('${p.id}'),200)"><i class="fas fa-pen"></i></button>
             </div></div>`).join('')}
     </div>`;
@@ -1186,7 +1189,7 @@ async function guardarPagoConsig(e){
 
 // Borrar un pedido o presupuesto desde el historial de la ficha del cliente.
 function btnBorrarHist(tab, id){
-    return `<button type="button" class="hist-del" title="Eliminar" aria-label="Eliminar" onclick="event.stopPropagation();borrarDeHistorial('${tab}','${esc(String(id))}',this)"><i class="fas fa-trash"></i></button>`;
+    return `<button type="button" class="hist-del" title="Eliminar" aria-label="Eliminar" onclick="event.stopPropagation();borrarDeHistorial('${tab}',${jsArg(String(id))},this)"><i class="fas fa-trash"></i></button>`;
 }
 async function borrarDeHistorial(tab, id, btn){
     const ped = tab === 'Pedidos';
@@ -1642,9 +1645,9 @@ function pintarProductos(lista, q) {
                 <button class="prod-fotos-btn prod-borrar-btn" onclick="borrarProductoCatalogo(${cp.id})"><i class="fas fa-trash"></i> ${cp.extra ? 'Borrar producto' : 'Sacar de la web'}</button>
             </div>
             <div class="prod-btns">
-                <button class="prod-fotos-btn" onclick="abrirFotos('${esc(p.nombre).replace(/'/g,"\\'")}')"><i class="fas fa-camera"></i> Fotos</button>
-                <button class="prod-fotos-btn prod-enc-btn" onclick="abrirEncuadreFoto('${esc(p.nombre).replace(/'/g,"\\'")}')"><i class="fas fa-up-down-left-right"></i> Encuadre foto</button>
-                <button class="prod-fotos-btn prod-enc-btn" onclick="abrirEncuadre('${esc(p.nombre).replace(/'/g,"\\'")}')"><i class="fas fa-crop-simple"></i> Encuadre 3D</button>
+                <button class="prod-fotos-btn" onclick="abrirFotos(${jsArg(p.nombre)})"><i class="fas fa-camera"></i> Fotos</button>
+                <button class="prod-fotos-btn prod-enc-btn" onclick="abrirEncuadreFoto(${jsArg(p.nombre)})"><i class="fas fa-up-down-left-right"></i> Encuadre foto</button>
+                <button class="prod-fotos-btn prod-enc-btn" onclick="abrirEncuadre(${jsArg(p.nombre)})"><i class="fas fa-crop-simple"></i> Encuadre 3D</button>
             </div>` : ''}
             </div></div>
         </div>`;
@@ -1941,7 +1944,7 @@ async function cargarFotos(msg){
             const url = `${FOTOS_BASE}${encodeURIComponent(_fotosProd.cf)}/${encodeURIComponent(_fotosProd.fo)}/${encodeURIComponent(fn)}?_=${Date.now()}`;
             return `<div class="foto-item" data-fn="${esc(fn)}"><img src="${url}" loading="lazy" draggable="false" onerror="this.style.opacity=.25">
                 <span class="foto-orden">${i===0?'★ Principal':(i+1)}</span>
-                <button class="foto-del" onclick="borrarFoto('${esc(fn).replace(/'/g,"\\'")}')"><i class="fas fa-trash"></i></button>
+                <button class="foto-del" onclick="borrarFoto(${jsArg(fn)})"><i class="fas fa-trash"></i></button>
                 <div class="foto-acc">
                     <button type="button" class="foto-acc-btn foto-copiar" data-url="${esc(url)}" title="Copiar la foto"><i class="fas fa-copy"></i> Copiar</button>
                     <a class="foto-acc-btn" href="${url}" download="${esc(_fotosProd.fo + '-' + fn)}" title="Descargar la foto"><i class="fas fa-download"></i></a>
@@ -2523,7 +2526,7 @@ function renderMayCats(){
     const orden = prepararMayorista();
     const claves = ['all', ...orden];
     cont.innerHTML = claves.map(k =>
-        `<button class="prod-cat${k===mayCat?' active':''}" onclick="mayCategoria('${esc(k).replace(/'/g,"\\'")}')">${k==='all'?'Todas':esc(k)}</button>`).join('');
+        `<button class="prod-cat${k===mayCat?' active':''}" onclick="mayCategoria(${jsArg(k)})">${k==='all'?'Todas':esc(k)}</button>`).join('');
 }
 function mayCategoria(k){ mayCat = k; renderMayCats(); filtrarMayorista(); }
 function filtrarMayorista(){
@@ -3970,8 +3973,8 @@ function pintarLeads(lista){
         const wa = waLink(l.whatsapp, '¡Hola ' + (l.nombre || '') + '! Te escribo de San Ou por la consulta que dejaste en la lista de precios.');
         const camp = [l.utmsource, l.utmmedium, l.utmcampaign].filter(Boolean).join(' / ');
         const btn = l.clienteid
-            ? `<button class="cli-btn lead-ok" onclick="verClienteDeLead('${esc(l.clienteid)}')" title="Ver el cliente"><i class="fas fa-user-check"></i></button>`
-            : `<button class="panel-btn-add lead-pasar" id="lp_${esc(l.id)}" onclick="pasarLeadACliente('${esc(l.id)}')"><i class="fas fa-user-plus"></i> Pasar a cliente</button>`;
+            ? `<button class="cli-btn lead-ok" onclick="verClienteDeLead(${jsArg(l.clienteid)})" title="Ver el cliente"><i class="fas fa-user-check"></i></button>`
+            : `<button class="panel-btn-add lead-pasar" id="lp_${esc(l.id)}" onclick="pasarLeadACliente(${jsArg(l.id)})"><i class="fas fa-user-plus"></i> Pasar a cliente</button>`;
         return `
         <div class="cli-card lead-card">
             <div class="cli-avatar">${esc(String(l.nombre || '?').charAt(0).toUpperCase())}</div>

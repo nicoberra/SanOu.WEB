@@ -21,3 +21,7 @@ supabase/*.gs
 
 # Backend para pegar a mano en Apps Script (nunca al repo público)
 Para pegar en Apps Script/
+
+# Documentos internos del negocio (no van al repo público)
+Proyecto claudia/
+plan_contenido_instagram.md

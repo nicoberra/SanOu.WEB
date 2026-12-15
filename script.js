@@ -2698,11 +2698,14 @@ function shareProduct(id) {
     const pid = parseInt(params.get('p'));
     if (pid) {
         // Esperar a que los productos carguen
+        // Espera a que ESE producto exista: los que no tenían fotos en el catálogo (51 a 101) se suman
+        // recién cuando llega fotos.json. Antes abría a los 300 ms y no encontraba nada (15/12/2026).
+        let intentos = 0;
         const tryOpen = () => {
-            if (products.length) {
+            if (products.some(x => x.id === pid)) {
                 openModal(pid);
                 history.replaceState(null, '', location.pathname);
-            } else {
+            } else if (++intentos < 100) {
                 setTimeout(tryOpen, 100);
             }
         };

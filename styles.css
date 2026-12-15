@@ -5722,3 +5722,53 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 .order-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .order-meta span { font-size: .75rem; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); color: #bbb; }
 .order-meta .order-estado { background: rgba(255,215,0,.12); color: var(--yellow); font-weight: 700; }
+
+/* ══ Categorías legibles (15/12/2026, auditoría web + ChatGPT): foto arriba, nombre en franja oscura abajo.
+   Antes el texto blanco iba encima de fotos con fondo blanco y no se leía. La foto ocupa solo el área de
+   contenido (background-clip), así el encuadre del CRM sigue funcionando y la franja no tapa la herramienta. */
+.categories-grid .category-card {
+    height: 158px;
+    padding: 0 0 44px;
+    background-color: #fff;
+    background-origin: content-box;
+    background-clip: content-box;
+    align-items: flex-end;
+}
+.categories-grid .category-card h3 {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 44px; margin: 0; padding: 0 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: #151515;
+    border-top: 2px solid var(--yellow);
+    color: #fff; text-shadow: none;
+    font-size: 0.74rem; line-height: 1.15; letter-spacing: 0.6px;
+    transition: background 0.25s, color 0.25s;
+}
+.categories-grid .category-card::before { display: none; }
+.categories-grid .category-card:hover h3,
+.categories-grid .category-card:focus-visible h3 { background: var(--yellow); color: #111; }
+.categories-grid [data-cat="otros"] {
+    padding: 0; background-clip: border-box; align-items: center;
+}
+.categories-grid [data-cat="otros"] h3 {
+    position: static; height: auto; background: none; border: 0;
+    color: var(--yellow); font-size: 1.15rem; letter-spacing: 2px;
+}
+.categories-grid [data-cat="otros"]:hover h3 { background: none; color: var(--yellow); }
+@media (max-width: 600px) {
+    .categories-grid .category-card { height: 140px; padding: 0 0 40px; }
+    .categories-grid .category-card h3 { height: 40px; font-size: 0.68rem; letter-spacing: 0.3px; }
+    .categories-grid [data-cat="otros"] { padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .categories-grid .category-card h3 { transition: none; }
+}
+
+/* ══ Hero en celular (15/12/2026): primero el mensaje y los botones, después el video (antes el
+   celular ocupaba toda la primera pantalla y el título quedaba abajo del pliegue). */
+@media (max-width: 768px) {
+    .hero .hero-content { order: 1; }
+    .hero .iphone-wrap { order: 2; }
+    .hero .hero-logo { width: min(200px, 56%); margin-bottom: 10px; }
+    .hero .hero-inner { gap: 18px; }
+}
