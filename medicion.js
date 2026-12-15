@@ -117,7 +117,9 @@
         var it = enFicha(el);
         var ubic = el && el.closest ? (el.closest('header') ? 'header' : el.closest('footer') ? 'footer'
             : el.closest('.wa-float') ? 'flotante' : it ? 'ficha' : 'pagina') : 'pagina';
-        var extra = { whatsapp_ubicacion: ubic, link_url: String(url || '').slice(0, 300) };
+        // Sin el texto del mensaje: el link de la confirmación lleva nombre y dirección del cliente (no van a GTM).
+        var base = ''; try { var x = new URL(String(url || ''), location.href); base = x.origin + x.pathname; } catch (e) {}
+        var extra = { whatsapp_ubicacion: ubic, link_url: base };
         if (it) { extra.item_id = it.item_id; extra.item_name = it.item_name; }
         push('whatsapp_click', it ? { currency: 'ARS', value: it.price, items: [it] } : null, extra);
     }
