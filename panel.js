@@ -2988,7 +2988,7 @@ function tarjetaPedidoWeb(p){
             <span class="rec-nombre">${nuevo ? '<span class="web-dot" title="Nuevo"></span>' : ''}${esc(p.cliente)||'(sin nombre)'}</span>
             ${badgeEstado(estPed(p.estado))}
         </div>
-        <div class="rec-web-pago">${badgePago(p)}${p.factura ? '<span class="pg-badge pg-fa"><i class="fas fa-file-invoice"></i> Factura A</span>' : ''}${p.pagodet && p.pago === 'Mercado Pago' ? `<span class="pg-det">${esc(p.pagodet.split(' · te queda')[0])}</span>` : ''}</div>
+        <div class="rec-web-pago">${badgeDuplicado(p)}${badgePago(p)}${p.factura ? '<span class="pg-badge pg-fa"><i class="fas fa-file-invoice"></i> Factura A</span>' : ''}${p.pagodet && p.pago === 'Mercado Pago' ? `<span class="pg-det">${esc(p.pagodet.split(' · te queda')[0])}</span>` : ''}</div>
         ${p.detalle?`<div class="rec-detalle">${esc(p.detalle)}</div>`:''}
         <div class="rec-meta">
             ${montoVenta(p)?`<span class="rec-monto">${fmtMoney(montoVenta(p))}</span>`:''}
@@ -2996,6 +2996,7 @@ function tarjetaPedidoWeb(p){
             ${fechaPedTxt(p)?`<span><i class="far fa-clock"></i> ${fechaPedTxt(p)}</span>`:''}
         </div>
         ${p.pago === 'Transferencia' ? `<div class="rec-confirmar">${botonConfirmarPago(p)}</div>` : ''}
+        ${botonRevisarImporte(p) ? `<div class="rec-confirmar">${botonRevisarImporte(p)}</div>` : ''}
         <div class="rec-acciones">
             <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':esConsig(p)?'est-consignacion':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
                 ${PEDIDO_ESTADOS.map(e=>`<option value="${e}" ${e===estPed(p.estado)?'selected':''}>${e==='Entregado'?'✓ ':''}${e}</option>`).join('')}
@@ -3048,7 +3049,9 @@ function verPedidoWeb(id){
     document.getElementById('modalTitulo').textContent = 'Compra web';
     document.getElementById('modalBody').innerHTML = `
         <div class="pw-ficha">
-            <div class="pw-cab">${badgePago(p)} ${badgeCampania(p)}${badgeEstado(estPed(p.estado))}<span class="pw-id">Pedido #${esc(String(p.id).slice(-6).toUpperCase())} · ${esc(String(p.fecha||'').slice(0,16))}</span></div>
+            <div class="pw-cab">${badgeDuplicado(p)}${badgePago(p)} ${badgeCampania(p)}${badgeEstado(estPed(p.estado))}<span class="pw-id">Pedido #${esc(String(p.id).slice(-6).toUpperCase())} · ${esc(String(p.fecha||'').slice(0,16))}</span></div>
+            ${botonRevisarImporte(p, true) ? `<div class="pw-revisar">${String(p.pagodet || '').includes('⚠️') ? `<p>${esc(p.pagodet)}</p>` : ''}${botonRevisarImporte(p, true)}</div>` : ''}
+            ${duplicadosPagoMP(p).length ? `<div class="pw-revisar"><p><b>Pago duplicado:</b> esta compra tiene ${duplicadosPagoMP(p).length + 1} pagos aprobados en Mercado Pago. Fijate si hay que devolver uno.</p>${[p].concat(duplicadosPagoMP(p)).map(x => `<button type="button" class="cli-btn ped-ver" onclick="verPedidoWeb('${x.id}')">#${esc(String(x.id).slice(-6).toUpperCase())} · ${esc(x.mpid ? 'pago ' + x.mpid : '')} · ${fmtMoney(montoVenta(x))} · ${esc(String(x.fecha||'').slice(0,16))}</button>`).join(' ')}</div>` : ''}
             <h4><i class="fas fa-box"></i> Productos</h4>
             <table class="pw-tabla"><thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th></tr></thead><tbody>${filas}</tbody>
             <tfoot>${envio ? `<tr><td colspan="3">Envío</td><td class="num">${fmtMoney(envio)}</td></tr>` : ''}<tr class="pw-total"><td colspan="3">Total ${p.pago === 'Transferencia' ? '(precio transferencia)' : ''}</td><td class="num">${fmtMoney(montoVenta(p))}</td></tr></tfoot></table>
@@ -3114,6 +3117,37 @@ function cargarComprobantesMini(cont){
     });
 }
 // Confirmar (o deshacer) el pago de una compra web por transferencia: lo decidís vos al ver el comprobante.
+// Referencia de la compra en Mercado Pago (va en las notas: mp|{"ref":"..."}).
+function refPagoMP(p){
+    const m = String(p.notas || '').match(/^mp\|(\{.*?\})/);
+    if (!m) return '';
+    try { return String(JSON.parse(m[1]).ref || ''); } catch (e) { return ''; }
+}
+// Pagos duplicados: dos pagos de Mercado Pago con la misma referencia de compra
+// (el cliente pagó dos veces la misma compra). Los rechazados y devueltos no cuentan.
+function duplicadosPagoMP(p){
+    const ref = refPagoMP(p);
+    if (!ref || p.pago !== 'Mercado Pago') return [];
+    const vale = x => !/Rechazado|Devuelto/.test(x.pagoestado || '');
+    if (!vale(p)) return [];
+    return pedidos.filter(x => x !== p && x.pago === 'Mercado Pago' && vale(x) && refPagoMP(x) === ref);
+}
+function badgeDuplicado(p){
+    const d = duplicadosPagoMP(p);
+    return d.length ? `<span class="pg-badge pg-revisar" title="Hay ${d.length + 1} pagos de Mercado Pago para la misma compra: revisá si hay que devolver uno"><i class="fas fa-clone"></i> Pago duplicado</span> ` : '';
+}
+// "Revisar importe": Mercado Pago cobró otro importe o hubo un reintegro parcial. Lo revisás vos y lo das por pagado.
+function botonRevisarImporte(p, grande){
+    if (p.pago !== 'Mercado Pago' || p.pagoestado !== 'Revisar importe') return '';
+    const cls = grande ? 'panel-btn-add' : 'cli-btn';
+    return `<button class="${cls} ped-confirmar" onclick="darImporteRevisado('${p.id}')" title="Ya revisaste el importe en Mercado Pago"><i class="fas fa-check-double"></i> Importe revisado: dar por pagado</button>`;
+}
+async function darImporteRevisado(id){
+    const p = pedidos.find(x => String(x.id) === String(id)); if (!p) return;
+    const det = String(p.pagodet || '').split('⚠️').slice(1).map(t => '⚠️' + t.trim()).join('\n');
+    if (!await confirmar(`${det ? det + '\n\n' : ''}¿Ya revisaste el pago en Mercado Pago y el importe está bien? El pedido va a quedar como "Pagado".`, 'Sí, dar por pagado')) return;
+    try { await guardarPagoEstado(id, 'Pagado'); } catch (e) { alert('No se pudo guardar. Reintentá.'); }
+}
 function botonConfirmarPago(p, grande){
     if (p.pago !== 'Transferencia') return '';
     const cls = grande ? 'panel-btn-add' : 'cli-btn';

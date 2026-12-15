@@ -1093,6 +1093,8 @@ button.prod-vendidos:active{transform:scale(.96)}
 .rec-estado.est-cancelado{background:rgba(248,81,73,.12);color:#f85149;border-color:rgba(248,81,73,.4);font-weight:700}
 .rec-estado.est-cancelado option{background:var(--neg3);color:#fff}
 .pg-revisar{background:rgba(248,81,73,.14);color:#ff7b72;border:1px solid rgba(248,81,73,.45)}
+.pw-revisar{margin:10px 0 4px;padding:12px;border-radius:10px;background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.35);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pw-revisar p{margin:0;width:100%;font-size:.86rem;white-space:pre-wrap}
 /* Tarjetas de facturación/beneficio desplegables: tocar → ventas del período */
 .dash-card.fact-card-activa{border-color:var(--am);box-shadow:0 0 0 1px rgba(255,212,0,.25)}
 .fact-card-ben.fact-card-activa{border-color:#4ade80;box-shadow:0 0 0 1px rgba(74,222,128,.25)}
@@ -1191,3 +1193,4 @@ button.prod-vendidos:active{transform:scale(.96)}
 .prod-desc-specs dt { font-size: .72rem; color: #999; }
 .prod-desc-specs dd { margin: 2px 0 0; font-size: .86rem; font-weight: 700; color: #fff; }
 .prod-desc-edit { background: none; border: none; padding: 0; color: var(--yellow, #FFD700); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+#confirmMsg{white-space:pre-line}

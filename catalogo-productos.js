@@ -123,7 +123,7 @@ window.SANOU_PRODUCTOS = [
     },
     { id: 27, name: 'Pinza Hidráulica HHY-400B con Zafe', category: 'pinzas', price: 0, icon: 'fa-scissors', badge: '16–400 mm²', imgs: ['1.png','2.webp','3.webp','4.jpeg'], folder: 'HHY-400B con zafe', catFolder: 'Crimpadoras',
       instagram: 'https://www.instagram.com/reel/DYcqYxAJZ3N/',
-      desc: 'Pinza hidráulica de 16 a 400 mm² con zafe (válvula de seguridad) y sistema de seguridad CCD/CCG. 11 toneladas de fuerza y crimpado hexagonal. Trae 9 matrices (50 a 400 mm²). Para cables de potencia y media tensión.',
+      desc: 'Pinza hidráulica de 16 a 400 mm² con zafe (válvula de seguridad). 11 toneladas de fuerza y crimpado hexagonal. Trae 9 matrices (50 a 400 mm²) y además matrices especiales para conectores CCD (en «C», para derivaciones) y CCG (puesta a tierra del cable a la jabalina). Para cables de potencia y media tensión.',
       specs: [
         { l: 'Rango de crimpado', v: '16–400 mm²' },
         { l: 'Fuerza hidráulica', v: '11 Ton' },
@@ -136,6 +136,7 @@ window.SANOU_PRODUCTOS = [
         { l: 'Fuerza hidráulica', v: '11 Ton' },
         { l: 'Carrera del pistón', v: '32 mm' },
         { l: 'Matrices incluidas', v: '50 / 70 / 95 / 120 / 150 / 185 / 240 / 300 / 400 mm²' },
+        { l: 'Matrices especiales', v: 'CCD (conector en «C» para derivaciones) y CCG (puesta a tierra a jabalina)' },
         { l: 'Peso bruto', v: '11.5 kg' },
         { l: 'Medidas de empaque', v: '770 × 135 × 240 mm' }
       ]
