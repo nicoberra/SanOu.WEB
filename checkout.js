@@ -333,6 +333,9 @@
         // Meta: compra confirmada por transferencia (la de Mercado Pago sale de pago.html al aprobarse).
         if (window.sanouMeta) window.sanouMeta('Purchase', { currency: 'ARS', value: Math.round(Number(r.total) || 0), content_type: 'product',
             contents: cart.map(i => ({ id: 'sanou-' + i.id, quantity: i.qty })), content_ids: cart.map(i => 'sanou-' + i.id) }, 'compra-' + r.pedido);
+        // GTM: pedido confirmado por transferencia = purchase (la de Mercado Pago sale de pago.html) (15/12/2026)
+        if (window.sanouDL) window.sanouDL('purchase', { transaction_id: String(r.pedido), currency: 'ARS', value: Math.round(Number(r.total) || 0), payment_type: 'transferencia',
+            items: cart.map(i => ({ item_id: String(i.id), item_name: i.name, price: Math.round(Number(i.price) || 0), quantity: Number(i.qty) || 1, item_brand: 'San Ou' })) });
         const num = '#' + String(r.pedido).slice(-6).toUpperCase();   // número corto para el cliente (el CRM lo encuentra igual)
         $('ckGrNum').textContent = num;
         $('ckGrDet').innerHTML = `<span>Pedido <b>${esc(num)}</b></span><span>Productos: <b>${esc(det)}</b></span><span>Entrega: <b>${esc(entrega)}</b></span><span>Total a transferir: <b class="ck-gr-total">${fmt(r.total)}</b></span>`;
