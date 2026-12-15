@@ -6,6 +6,10 @@
   "outputDirectory": ".",
   "cleanUrls": false,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/categoria/crimpadoras", "destination": "/categoria/crimpadoras-hidraulicas.html", "permanent": true },
+    { "source": "/categoria/crimpadoras.html", "destination": "/categoria/crimpadoras-hidraulicas.html", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/producto/:slug([^./]+)", "destination": "/producto/:slug.html" },
     { "source": "/categoria/:slug([^./]+)", "destination": "/categoria/:slug.html" },
