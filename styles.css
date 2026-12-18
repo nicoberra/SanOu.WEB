@@ -5792,3 +5792,39 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
     .mf-barra .btn-comprar-ahora { margin-left: auto; flex: 0 0 auto; width: auto; min-height: 44px; padding: 0 18px; }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) { .mf-barra { transition: none; } }
+
+/* ── TOQUES EN EL CELU (18/12/2026) ─────────────────────────────────────────────
+   1) El encabezado medía 409 px: en iPhone 12/13/14 (390 px) el botón de menú quedaba
+      FUERA de la pantalla y en celus de 320-360 px también el carrito. Se compacta.
+   2) Respuesta al primer toque: sin espera de doble toque/zoom en opciones y botones.
+   3) El cartel de bienvenida aparecía ENCIMA de favoritos, cuenta y carrito: baja debajo
+      del encabezado y, oculto, no recibe toques. */
+.filter-option, .filter-dropdown-btn, .header-icon-btn, .menu-toggle, .cart-btn,
+.compare-open-btn, .fav-icon-btn, .btn-add-cart, .btn-quick-buy, .nav-link,
+.product-card, .feat-card, [onclick] { touch-action: manipulation; }
+.filter-option { -webkit-user-select: none; user-select: none; }
+.nav-pedidos { display: none; }
+.ios-notif:not(.show) { pointer-events: none; }
+
+@media (max-width: 768px) {
+    .ios-notif.show { top: calc(88px + env(safe-area-inset-top)); }
+}
+@media (max-width: 480px) {
+    .header .container { padding-left: 12px; padding-right: 12px; gap: 8px; }
+    .header-right { gap: 2px; }
+    .header-icon-btn, .menu-toggle {
+        min-width: 40px; min-height: 40px; padding: 0 6px;
+        display: inline-flex; align-items: center; justify-content: center;
+    }
+    .cart-btn { padding: 8px 11px; margin-left: 4px; }
+    .header-logo { max-width: 110px; }
+}
+@media (max-width: 400px) {
+    /* "Mis pedidos" pasa al menú para que entre todo en pantallas angostas */
+    .orders-btn { display: none; }
+    .nav-pedidos { display: block; }
+}
+@media (max-width: 360px) {
+    .header-logo { max-width: 92px; }
+    .header .container { gap: 6px; }
+}

@@ -2194,19 +2194,27 @@ function toggleDestacados() {
 }
 
 // ─── FILTER DROPDOWN ─────────────────────────────────────────────
-function toggleFilterDropdown() {
+// Abre/cierra el desplegable con un estado explícito (antes "toggle": si algo lo había cerrado antes,
+// elegir una categoría lo volvía a ABRIR y el siguiente toque parecía no responder).
+function setFilterDropdown(open) {
     const menu  = document.getElementById('filterDropdownMenu');
     const btn   = document.getElementById('filterDropdownBtn');
     const arrow = document.getElementById('filterArrow');
-    const open  = menu.classList.toggle('open');
+    if (!menu || !btn) return;
+    menu.classList.toggle('open', open);
     btn.classList.toggle('open', open);
-    arrow.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (arrow) arrow.classList.toggle('open', open);
+}
+function toggleFilterDropdown() {
+    const menu = document.getElementById('filterDropdownMenu');
+    setFilterDropdown(!(menu && menu.classList.contains('open')));
 }
 
 function selectFilter(cat, label) {
     document.getElementById('filterDropdownLabel').textContent = label;
     document.querySelectorAll('.filter-option').forEach(o => o.classList.toggle('active', o.dataset.filter === cat));
-    toggleFilterDropdown();
+    setFilterDropdown(false);
     // Actualizar URL con la categoría seleccionada
     if (cat === 'all') {
         history.replaceState(null, '', window.location.pathname);
@@ -2219,11 +2227,7 @@ function selectFilter(cat, label) {
 // Cerrar al hacer click fuera
 document.addEventListener('click', e => {
     const wrap = document.getElementById('filterBar');
-    if (wrap && !wrap.contains(e.target)) {
-        document.getElementById('filterDropdownMenu')?.classList.remove('open');
-        document.getElementById('filterDropdownBtn')?.classList.remove('open');
-        document.getElementById('filterArrow')?.classList.remove('open');
-    }
+    if (wrap && !wrap.contains(e.target)) setFilterDropdown(false);
 });
 
 // ─── MAYORISTAS ──────────────────────────────────────────────────

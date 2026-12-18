@@ -62,7 +62,7 @@
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="styles.css?v=20261215b">
+    <link rel="stylesheet" href="styles.css?v=20261218a">
     <!-- Datos estructurados (Google) -->
     <script type="application/ld+json">
     {
@@ -267,6 +267,7 @@
                 <a href="#productos" class="nav-link">Productos</a>
                 <a href="#nosotros" class="nav-link">Nosotros</a>
                 <a href="#contacto" class="nav-link">Contacto</a>
+                <a href="#" class="nav-link nav-pedidos" onclick="openOrders(); return false;">Mis pedidos</a>
             </nav>
             <div class="header-right">
                 <div class="social-icons">
@@ -293,11 +294,11 @@
                 <button class="cuenta-btn header-icon-btn" id="cuentaBtn" onclick="openCuenta()" title="Mi cuenta">
                     <i class="fas fa-user"></i>
                 </button>
-                <button class="cart-btn" onclick="openCart()">
+                <button type="button" class="cart-btn" onclick="openCart()" aria-label="Carrito">
                     <i class="fas fa-shopping-cart"></i>
                     <span class="cart-count" id="cartCount">0</span>
                 </button>
-                <button class="menu-toggle" id="menuToggle" onclick="toggleMenu()">
+                <button type="button" class="menu-toggle" id="menuToggle" onclick="toggleMenu()" aria-label="Abrir menú">
                     <i class="fas fa-bars"></i>
                 </button>
             </div>
@@ -447,11 +448,11 @@
             <div class="section-header">
                 <h2 class="section-title">Nuestras herramientas hidráulicas <span id="productCount" class="product-count-badge" style="display:none"></span></h2>
                 <div class="filter-dropdown-wrap" id="filterBar">
-                    <button class="filter-dropdown-btn" onclick="toggleFilterDropdown()" id="filterDropdownBtn">
+                    <button type="button" class="filter-dropdown-btn" onclick="toggleFilterDropdown()" id="filterDropdownBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="filterDropdownMenu">
                         <span id="filterDropdownLabel">Todas las categorías</span>
                         <i class="fas fa-chevron-down filter-dropdown-arrow" id="filterArrow"></i>
                     </button>
-                    <div class="filter-dropdown-menu" id="filterDropdownMenu">
+                    <div class="filter-dropdown-menu" id="filterDropdownMenu" role="listbox">
                         <div class="filter-option active" data-filter="all" onclick="selectFilter('all', 'Todas las categorías')">Todas las categorías</div>
                         <div class="filter-option" data-filter="pinzas" onclick="selectFilter('pinzas', 'Crimpadoras')">Crimpadoras</div>
                         <div class="filter-option" data-filter="dobladoras" onclick="selectFilter('dobladoras', 'Dobladoras de caño')">Dobladoras de caño</div>
@@ -1074,7 +1075,7 @@
         if('IntersectionObserver' in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){io.disconnect();dale();}},{threshold:0.45});io.observe(v);}else dale();
     })();
     </script>
-    <script src="script.js?v=20261215b"></script>
+    <script src="script.js?v=20261218a"></script>
     <script src="mejoras-ui.js"></script>
     <script src="crimp-story.js" defer></script>
     <script src="guia-banner.js" defer></script>
