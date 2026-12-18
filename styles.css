@@ -5828,3 +5828,35 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
     .header-logo { max-width: 92px; }
     .header .container { gap: 6px; }
 }
+
+/* ── GRUPO DE WHATSAPP (18/12/2026) ─────────────────────────────────────────── */
+.topbar-grupo { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.topbar-grupo:hover { opacity: .85; }
+.grupo-wa { padding: 28px 0 8px; }
+.grupo-wa-card {
+    display: flex; align-items: center; gap: 16px;
+    background: #128C4A; color: #fff; text-decoration: none;
+    border-radius: 18px; padding: 18px 22px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    transition: transform .2s ease, box-shadow .2s ease;
+    touch-action: manipulation;
+}
+.grupo-wa-card > .fa-whatsapp { font-size: 2.2rem; flex-shrink: 0; }
+.grupo-wa-txt { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.grupo-wa-txt strong { font-size: 1.05rem; font-weight: 900; line-height: 1.2; }
+.grupo-wa-txt small { font-size: .88rem; opacity: .92; line-height: 1.35; }
+.grupo-wa-btn {
+    background: #fff; color: #0D0D0D; font-weight: 900; border-radius: 999px;
+    padding: 10px 18px; font-size: .9rem; flex-shrink: 0;
+}
+@media (hover: hover) and (pointer: fine) { .grupo-wa-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0,0,0,.45); } }
+@media (max-width: 480px) {
+    .grupo-wa-card { padding: 16px; gap: 12px; flex-wrap: wrap; }
+    .grupo-wa-btn { width: 100%; text-align: center; }
+}
+.gracias-grupo {
+    display: block; margin-top: 18px; padding: 14px 16px; border-radius: 14px;
+    background: #128C4A; color: #fff; font-weight: 800; text-decoration: none; text-align: center;
+}
+.gracias-grupo i { margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .grupo-wa-card { transition: none; } }
