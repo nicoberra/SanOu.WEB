@@ -219,6 +219,7 @@ function guardarSesionCliente(c, clave) {
     // Solo en sessionStorage: se borra al cerrar la pestaña (no queda guardada en el celu).
     if (clave) { try { sessionStorage.setItem('sanou_cta', JSON.stringify({ email: c.email || '', clave })); } catch (e) {} }
     localStorage.setItem('kl_email', c.email || '');
+    localStorage.setItem('kl_cuenta', '1');   // 21/12: solo un login/registro real cuenta como "cuenta" (comprar o suscribirse guarda el email pero no abre sesión)
     localStorage.setItem('kl_name', c.nombre || '');
     localStorage.setItem('kl_phone', c.telefono || '');
     if (c.empresa) localStorage.setItem('kl_empresa', c.empresa);
@@ -291,7 +292,7 @@ async function hacerRegistro(e) {
 }
 
 // ─── MI CUENTA ───────────────────────────────────────────────────
-function clienteRegistrado() { return !!localStorage.getItem('kl_email'); }
+function clienteRegistrado() { return !!localStorage.getItem('kl_email') && localStorage.getItem('kl_cuenta') === '1'; }
 
 function openCuenta() {
     renderCuenta();
@@ -330,7 +331,11 @@ function renderCuenta() {
     const body = document.getElementById('cuentaBody');
     if (!body) return;
     const email = localStorage.getItem('kl_email');
-    if (!email) { body.innerHTML = formAccesoHTML('login'); return; }
+    if (!email || !clienteRegistrado()) {
+        body.innerHTML = formAccesoHTML('login');
+        const em = document.getElementById('acEmail'); if (em && email && !em.value) em.value = email;   // el email que dejó al comprar
+        return;
+    }
 
     const nombre   = localStorage.getItem('kl_name')    || '';
     const telefono = localStorage.getItem('kl_phone')   || '';
@@ -390,7 +395,10 @@ async function verMisCompras(claveNueva) {
         const r = await crmJsonp({ action: 'mis_pedidos', tab: 'Pedidos', email: s.email, clave: s.clave });
         if (!r || !r.ok) {
             try { sessionStorage.removeItem('sanou_cta'); } catch (e) {}
-            body.innerHTML = `<div class="panel-empty"><p>${_escH((r && r.error) || 'No pudimos ver tus compras.')}</p></div><button class="cuenta-completar" onclick="verMisCompras()">Probar de nuevo</button>`;
+            const sinClave = r && /no tiene contraseña/i.test(r.error || '');
+            body.innerHTML = sinClave
+                ? `<div class="panel-empty"><p>Ese email lo usaste para comprar o consultar, pero todavía no tiene una cuenta con contraseña. Escribinos por WhatsApp y te la activamos.</p></div><a class="cuenta-completar" href="https://wa.me/5491131751517?text=${encodeURIComponent('Hola! Quiero activar mi cuenta de la web con el email ' + s.email)}" target="_blank" rel="noopener">Activar por WhatsApp</a>`
+                : `<div class="panel-empty"><p>${_escH((r && r.error) || 'No pudimos ver tus compras.')}</p></div><button class="cuenta-completar" onclick="verMisCompras()">Probar de nuevo</button>`;
             return;
         }
         try { sessionStorage.setItem('sanou_cta', JSON.stringify(s)); } catch (e) {}
@@ -459,7 +467,7 @@ function registrarCliente(e) {
 }
 
 function cerrarSesionCliente() {
-    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad'].forEach(k => localStorage.removeItem(k));
+    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad','kl_cuenta'].forEach(k => localStorage.removeItem(k));
     try { sessionStorage.removeItem('sanou_cta'); } catch (e) {}
     klUserEmail = null; klUserName = null;
     actualizarSeccionRegistro();
