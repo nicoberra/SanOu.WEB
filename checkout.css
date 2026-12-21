@@ -168,6 +168,10 @@ a { color: inherit; }
 .ck-subir small { color: var(--gray-light); font-size: .8rem; }
 .ck-subir small.es-error { color: var(--red); }
 .ck-subir:has(input:focus-visible) label { outline: 2px solid var(--white); outline-offset: 3px; }
+/* Si la subida falla, WhatsApp queda resaltado como alternativa (21/12/2026) */
+.ck-btn--wa.es-destacado { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 45%, transparent); animation: ckWaPulso 1.6s var(--ease-out, ease-out) 2; }
+@keyframes ckWaPulso { 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .ck-btn--wa.es-destacado { animation: none; } }
 
 /* Zonas de envío + mapa dentro de "Envío a domicilio" */
 .ck-zonas { margin-top: 14px; display: grid; gap: 10px; }

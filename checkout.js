@@ -343,19 +343,43 @@
         const msg = `Hola San Ou! Hice el pedido ${num} en la web y pagué con transferencia. Te mando el comprobante.\n\n🛠 ${det}\n🚚 ${entrega}\n💰 Total: ${fmt(r.total)}\n👤 ${d.nombre}`;
         $('ckGrWa').href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
         try { localStorage.removeItem(CART_KEY); } catch (e) {}
+        // Guardado 3 días: si el celu recarga la página al volver de la app del banco, el cliente
+        // vuelve a ver sus datos y puede subir el comprobante igual (21/12/2026).
+        ls.set(PED_KEY, JSON.stringify({ pedido: r.pedido, ut: r.ut, num, det: $('ckGrDet').innerHTML, importe: fmt(r.total), wa: $('ckGrWa').href, t: Date.now() }));
+        mostrarGracias();
+    }
+    const PED_KEY = 'sanou_pedido_transf';
+    function mostrarGracias() {
         $('ckForm').hidden = true; document.querySelector('.ck-titulo').textContent = 'Pedido confirmado';
         $('ckGracias').hidden = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ── Comprobante de transferencia: foto (achicada) o PDF, por POST al backend ──
-    function leerArchivo(file) {
+    // Tipo real del archivo: algunos celulares y Windows lo mandan vacío o genérico; se mira la extensión.
+    function tipoArchivo(file) {
+        const t = String(file.type || '').toLowerCase(), ext = (String(file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '';
+        if (t === 'application/pdf' || ext === 'pdf') return 'application/pdf';
+        if (/hei[cf]/.test(t) || ext === 'heic' || ext === 'heif') return 'image/heic';
+        if (/^image\//.test(t)) return t;
+        if (/^(jpe?g|png|webp)$/.test(ext)) return 'image/' + (ext === 'jpg' ? 'jpeg' : ext);
+        return '';
+    }
+    // Archivo tal cual (PDF, o HEIC que el navegador no sabe abrir), con el tipo correcto.
+    function leerCrudo(file, mime) {
         return new Promise((resolve, reject) => {
-            if (file.type === 'application/pdf') {
-                if (file.size > 4 * 1024 * 1024) return reject(new Error('El PDF es muy grande (máximo 4 MB).'));
-                const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = () => reject(new Error('No se pudo leer el archivo.')); fr.readAsDataURL(file); return;
-            }
-            if (!/^image\//.test(file.type)) return reject(new Error('Subí una foto o un PDF.'));
+            if (file.size > 4 * 1024 * 1024) return reject(new Error(mime === 'application/pdf' ? 'El PDF es muy grande (máximo 4 MB). Mandalo por WhatsApp.' : 'La foto es muy grande. Sacale una captura de pantalla al comprobante y subí esa.'));
+            const fr = new FileReader();
+            fr.onload = () => resolve('data:' + mime + ';base64,' + String(fr.result).split(',')[1]);
+            fr.onerror = () => reject(new Error('No se pudo leer el archivo. Probá de nuevo o mandalo por WhatsApp.'));
+            fr.readAsDataURL(file);
+        });
+    }
+    function leerArchivo(file) {
+        const mime = tipoArchivo(file);
+        if (mime === 'application/pdf') return leerCrudo(file, mime);
+        if (!mime) return Promise.reject(new Error('Ese archivo no es una foto ni un PDF. Subí la captura o el PDF del comprobante.'));
+        return new Promise((resolve, reject) => {
             const img = new Image(), url = URL.createObjectURL(file);
             img.onload = () => {
                 const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
@@ -363,32 +387,55 @@
                 c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
                 resolve(c.toDataURL('image/jpeg', 0.85));
             };
-            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo abrir la foto. Probá con otra o mandala por WhatsApp.')); };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                // HEIC de iPhone en Chrome/Android/Windows: el navegador no la abre, se manda igual tal cual.
+                if (mime === 'image/heic') return leerCrudo(file, mime).then(resolve, reject);
+                reject(new Error('No se pudo abrir la foto. Probá con una captura de pantalla o mandala por WhatsApp.'));
+            };
             img.src = url;
         });
     }
     async function subirComprobante(file) {
         const txt = $('ckCompTxt'), msg = $('ckCompMsg'), lbl = $('ckCompBtn');
-        lbl.classList.add('es-cargando'); txt.textContent = 'Subiendo…'; msg.textContent = '';
+        lbl.classList.add('es-cargando'); txt.textContent = 'Subiendo…'; msg.textContent = ''; msg.classList.remove('es-error'); $('ckGrWa').classList.remove('es-destacado');
         try {
+            if (!st.pedido || !st.ut) throw new Error('No encontramos los datos del pedido en este navegador. Mandanos el comprobante por WhatsApp.');
             const data = await leerArchivo(file);
-            const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'subir_comprobante', pedido: st.pedido, ut: st.ut, data }) });
-            const j = await res.json();
-            if (!j || !j.ok) throw new Error((j && j.error) || 'No se pudo subir.');
+            const ctl = window.AbortController ? new AbortController() : null, corte = ctl && setTimeout(() => ctl.abort(), 60000);
+            let res;
+            try { res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'subir_comprobante', pedido: st.pedido, ut: st.ut, data }), signal: ctl ? ctl.signal : undefined }); }
+            catch (e) { throw new Error(e && e.name === 'AbortError' ? 'La subida tardó demasiado. Revisá tu conexión y probá de nuevo, o mandalo por WhatsApp.' : 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo, o mandalo por WhatsApp.'); }
+            finally { if (corte) clearTimeout(corte); }
+            let j = null; try { j = await res.json(); } catch (e) {}
+            if (!j || !j.ok) throw new Error((j && j.error) || 'No se pudo subir. Probá de nuevo o mandalo por WhatsApp.');
+            try { localStorage.removeItem(PED_KEY); } catch (e) {}
             lbl.classList.remove('es-cargando'); lbl.classList.add('es-ok');
             txt.textContent = '¡Comprobante recibido!'; lbl.querySelector('i').className = 'fas fa-check';
             msg.textContent = 'Listo. Lo revisamos y te avisamos por WhatsApp cuando el pedido esté en camino.';
             $('ckComp').disabled = true;
         } catch (e) {
             lbl.classList.remove('es-cargando'); txt.textContent = 'Subir comprobante';
-            msg.textContent = (e && e.message && !/fetch|network|json/i.test(e.message)) ? e.message : 'No se pudo subir. Probá de nuevo o mandalo por WhatsApp.';
-            msg.classList.add('es-error');
+            const m = String(e && e.message || '');
+            msg.textContent = (m && !/Exception|DriveApp|Failed to fetch|NetworkError|JSON/i.test(m)) ? m : 'No se pudo subir. Probá de nuevo o mandalo por WhatsApp.';
+            msg.classList.add('es-error'); msg.setAttribute('role', 'alert');
+            $('ckGrWa').classList.add('es-destacado');   // la alternativa queda a mano
+            if (window.sanouDL) window.sanouDL('comprobante_error', { motivo: m.slice(0, 90) });
         }
     }
 
     // ── Inicio ──
     function init() {
-        if (!cart.length) { $('ckVacio').hidden = false; return; }
+        $('ckComp').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) subirComprobante(f); e.target.value = ''; });
+        if (!cart.length) {
+            let ped = null; try { ped = JSON.parse(ls.get(PED_KEY) || 'null'); } catch (e) {}
+            if (ped && ped.pedido && ped.ut && Date.now() - (ped.t || 0) < 3 * 864e5) {
+                st.pedido = ped.pedido; st.ut = ped.ut;
+                $('ckGrNum').textContent = ped.num; $('ckGrDet').innerHTML = ped.det; $('ckImporte').textContent = ped.importe; $('ckGrWa').href = ped.wa;
+                activarCopiar(); mostrarGracias(); return;
+            }
+            $('ckVacio').hidden = false; return;
+        }
         $('ckForm').hidden = false;
         // Si vino de "transferencia" en el carrito, arrancar con esa opción.
         if (/[?&]pago=transferencia/.test(location.search)) { st.pago = 'transferencia'; document.querySelector('input[name="pago"][value="transferencia"]').checked = true; }
@@ -428,7 +475,12 @@
         filtrar('ckDni', /\D/g, 9); filtrar('ckTel', /[^\d+\s()\-]/g, 25); filtrar('ckCp', /[^A-Za-z0-9]/g, 8, true);
         ['ckNombre', 'ckTel', 'ckEmail', 'ckDni', 'ckCp', 'ckDir', 'ckLoc', 'ckRazon', 'ckCuit', 'ckDomF'].forEach(id => $(id).addEventListener('input', () => { if ($(id).closest('.ck-campo').classList.contains('es-error')) marcar(id, ''); }));
         $('ckForm').addEventListener('submit', enviar);
-        $('ckComp').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) subirComprobante(f); e.target.value = ''; });
+        activarCopiar();
+        // Volver con "atrás" desde Mercado Pago: reactivar el botón.
+        window.addEventListener('pageshow', ev => { if (ev.persisted) { $('ckBtn').disabled = false; pintar(); } });
+        pintar();
+    }
+    function activarCopiar() {
         // Copiar alias / CVU / importe (como en Suple Market): el botón confirma "Copiado ✓".
         document.querySelectorAll('.ck-copiar').forEach(b => b.addEventListener('click', async () => {
             let v = $(b.dataset.copiar).textContent.trim();
@@ -437,9 +489,6 @@
             b.textContent = 'Copiado ✓'; b.classList.add('ok');
             setTimeout(() => { b.textContent = 'Copiar'; b.classList.remove('ok'); }, 1800);
         }));
-        // Volver con "atrás" desde Mercado Pago: reactivar el botón.
-        window.addEventListener('pageshow', ev => { if (ev.persisted) { $('ckBtn').disabled = false; pintar(); } });
-        pintar();
     }
     init();
 })();

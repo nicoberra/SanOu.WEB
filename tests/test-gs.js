@@ -364,6 +364,29 @@ test('comprobante: pedido inexistente o archivo que no es foto/PDF se rechaza', 
   igual(env.llamar({}, { action: 'subir_comprobante', pedido: r.pedido, ut: r.ut, data: 'data:text/html;base64,AAAA' }).json.ok, false);
 });
 
+test('comprobante: acepta HEIC de iPhone y PDF', () => {
+  const env = conProductos();
+  const r = env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro' })).json;
+  igual(env.llamar({}, { action: 'subir_comprobante', pedido: r.pedido, ut: r.ut, data: 'data:image/heic;base64,' + Buffer.from('heic').toString('base64') }).json.ok, true);
+  const env2 = conProductos(), r2 = env2.llamar(Object.assign({}, PEDIDO, { zona: 'retiro' })).json;
+  igual(env2.llamar({}, { action: 'subir_comprobante', pedido: r2.pedido, ut: r2.ut, data: 'data:application/pdf;base64,' + Buffer.from('%PDF').toString('base64') }).json.ok, true);
+});
+
+test('comprobante: si Drive falla, mensaje claro al cliente, aviso a Telegram y el pedido sigue esperando', () => {
+  const env = conProductos();
+  const r = env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro' })).json;
+  env.ctx.DriveApp.createFolder = () => { throw new Error('No cuentas con el permiso para llamar a DriveApp.createFolder.'); };
+  env.ctx.DriveApp.getFolderById = () => { throw new Error('sin permiso'); };
+  delete env.props.COMPROB_FOLDER;
+  const antes = env.fetches.length;
+  const j = env.llamar({}, { action: 'subir_comprobante', pedido: r.pedido, ut: r.ut, data: 'data:image/jpeg;base64,AAAA' }).json;
+  igual(j.ok, false);
+  verdad(/WhatsApp/.test(j.error) && !/Exception|DriveApp/.test(j.error), 'mensaje claro, sin el error técnico');
+  verdad(env.fetches.slice(antes).some(u => /telegram/.test(u)), 'llega el aviso');
+  const sh = env.planillas[env.ctx.CRM_ID].getSheetByName('Pedidos'), h = sh.rows[0], f = sh.rows[1];
+  igual(f[h.indexOf('Estado del pago')], 'Esperando transferencia');
+});
+
 test('detalle del pago de Mercado Pago: tarjeta, cuotas y lo que te queda', () => {
   const env = entorno();
   igual(env.ctx.detallePagoMP({ payment_type_id: 'credit_card', payment_method_id: 'visa', card: { last_four_digits: '4242' }, installments: 3, transaction_details: { net_received_amount: 95000.4 } }),
