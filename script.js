@@ -3093,28 +3093,41 @@ document.addEventListener('DOMContentLoaded', () => {
     initHeroVideo();
 });
 
-// ─── VIDEO HERO ALEATORIO ─────────────────────────────────────────
+// ─── VIDEO HERO ROTATIVO (22/12/2026) ─────────────────────────────
+// Siempre está el video del ÚLTIMO contenedor que llegó (fijo). Los demás rotan solos:
+// cada semana entran 3 distintos de la lista ROTAN (primero las pinzas, después el resto).
+// Para sumar videos: agregarlos al final de ROTAN (mp4 540x960 sin audio + poster .webp).
+// Cuando llegue otro contenedor, cambiar FIJO por el video nuevo.
+const HERO_FIJO = { v: 'videos-portada/contenedor-maersk.mp4', p: 'videos-portada/contenedor-maersk.webp' };
+const HERO_ROTAN = [
+    { v: 'video1 70mm.mp4', p: 'hero-poster-1.webp' },
+    { v: 'video2.mp4', p: 'hero-poster-2.webp' },
+    { v: 'video4.mp4', p: 'hero-poster-4.webp' },
+    ...['cortadora-cable', 'punzonadora', 'bomba-cilindro', 'pinza-crimpando', 'tijera-cortacable', 'sacabocados-caja',
+        'pinza-cabezal', 'crimpadora-maletin', 'pinza-unboxing'].map(n => ({ v: 'videos-portada/' + n + '.mp4', p: 'videos-portada/' + n + '.webp' }))
+];
+// Los videos de esta semana: el fijo + 3 de la rotación (cambian cada lunes, iguales para todos los visitantes).
+function videosHeroSemana(fecha) {
+    const semana = Math.floor(((fecha || new Date()).getTime() / 864e5 + 3) / 7);   // +3: la semana arranca el lunes
+    const n = HERO_ROTAN.length, desde = (semana * 3) % n;
+    return [HERO_FIJO, HERO_ROTAN[desde % n], HERO_ROTAN[(desde + 1) % n], HERO_ROTAN[(desde + 2) % n]];
+}
 function initHeroVideo() {
-    const videos = [
-        'video1 70mm.mp4',
-        'video2.mp4',
-        'video3.mp4',
-        'video4.mp4'
-    ];
     const video = document.getElementById('heroVideo');
     if (!video) return;
 
-    const chosen = videos[Math.floor(Math.random() * videos.length)];
+    const lista = videosHeroSemana();
+    const elegido = lista[Math.floor(Math.random() * lista.length)];
+    const chosen = elegido.v;
     // Poster WebP liviano (primer cuadro del mismo video): se pinta enseguida y no espera a los MB del video.
-    const idx = videos.indexOf(chosen) + 1;
-    if (idx > 0 && !video.getAttribute('poster')) video.setAttribute('poster', 'hero-poster-' + idx + '.webp');
+    if (!video.getAttribute('poster')) video.setAttribute('poster', elegido.p);
 
-    // Apenas está el primer cuadro (poster de ~20 KB) se saca la tuerca de "cargando": se ve la imagen al instante.
+    // Apenas está el primer cuadro (poster liviano) se saca la tuerca de "cargando": se ve la imagen al instante.
     const pantalla = video.closest('.iphone-screen');
-    if (idx > 0 && pantalla) {
+    if (pantalla) {
         const pre = new Image();
         pre.onload = () => pantalla.classList.add('video-listo');
-        pre.src = 'hero-poster-' + idx + '.webp';
+        pre.src = elegido.p;
     }
 
     // El video (1–4 MB, 540p sin audio, con "faststart": arranca a reproducir mientras baja)
