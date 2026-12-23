@@ -462,9 +462,9 @@
         $('ckLogBtn').addEventListener('click', entrarCuenta);
         $('ckLogPass').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); entrarCuenta(); } });
         $('ckSalir').addEventListener('click', () => {
-            try { ['kl_name', 'kl_email', 'kl_phone', 'sanou_envio'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sanou_cta'); } catch (e) {}
+            try { ['kl_name', 'kl_email', 'kl_phone', 'kl_empresa', 'kl_ciudad', 'kl_cuenta', 'sanou_envio', 'sanou_pedido_transf', 'sanou_presupuesto', 'sanou_orders'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sanou_cta'); } catch (e) {}
             $('ckNombre').value = ''; $('ckEmail').value = ''; $('ckTel').value = '';
-            ['ckDni', 'ckCp', 'ckDir', 'ckLoc'].forEach(id => { if ($(id)) $(id).value = ''; });
+            ['ckDni', 'ckCp', 'ckDir', 'ckLoc', 'ckLogEmail', 'ckLogPass', 'ckPass', 'ckRazon', 'ckCuit', 'ckDomF'].forEach(id => { if ($(id)) $(id).value = ''; });
             st.cuenta = 'sin'; document.querySelector('input[name="cuenta"][value="sin"]').checked = true; pintarCuenta();
         });
         pintarCuenta();

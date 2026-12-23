@@ -63,8 +63,10 @@ function desbloquear() {
 
 async function cerrarSesionCotizador() {
     // Anula la sesión en el servidor y borra todo lo guardado (igual que el panel).
-    try { const tok = localStorage.getItem('sanou_auth') || ''; if (tok.startsWith('ses_')) await cotizApi({ action: 'panel_logout', tok }); } catch (e) {}
+    let tok = ''; try { tok = localStorage.getItem('sanou_auth') || ''; } catch (e) {}
     try { ['sanou_cotiz_ok', 'sanou_panel_ok', 'sanou_auth'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    document.body.classList.add('bloqueado');
+    if (tok.startsWith('ses_')) { try { await Promise.race([cotizApi({ action: 'panel_logout', tok }), new Promise(r => setTimeout(r, 5000))]); } catch (e) {} }
     location.reload();
 }
 
