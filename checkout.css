@@ -238,8 +238,10 @@ body { font-size: 14px; }
 .ck-check b { font-size: .86rem; }
 .ck-check small { color: var(--gray-light); font-size: .74rem; }
 .ck-check:has(input:checked) { border-color: var(--yellow); background: rgba(255,215,0,.06); }
-.ck-factura { margin-top: 12px; animation: ckEntra .32s var(--ease-out); }
-@media (prefers-reduced-motion: reduce) { .ck-factura { animation: none; } }
+.ck-factura, .ck-conocio, .ck-conocio .ck-campo:not(:first-child) { animation: ckEntra .32s var(--ease-out); }
+.ck-factura { margin-top: 12px; }
+.ck-conocio { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .ck-factura, .ck-conocio, .ck-conocio .ck-campo { animation: none; } }
 
 /* ═══ Compu: la compra ocupa el ancho de la pantalla ═══ */
 .ck-pasos { list-style: none; counter-reset: paso; display: grid; gap: 8px; width: 100%; text-align: left; }

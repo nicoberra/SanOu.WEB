@@ -294,7 +294,7 @@ test('Mercado Pago apagado (sin token) responde un mensaje claro', () => {
 
 // ── Checkout (v26): pedido por transferencia y datos obligatorios del envío ──
 const PEDIDO = { action: 'pedido_transferencia', tab: 'Clientes', items: JSON.stringify([{ nombre: 'Pinza HHY-70A', qty: 2 }]),
-  nombre: 'Ana Pérez', email: 'ana@ejemplo.com', telefono: '1155550000', cid: 'abc123' };
+  nombre: 'Ana Pérez', email: 'ana@ejemplo.com', telefono: '1155550000', cid: 'abc123', conocio: 'Mercado Libre' };
 function conProductos() { const env = entorno(); env.ctx.productosPorNombre = () => ({ 'pinza hhy-70a': { precio: 80000, stock: true } }); return env; }
 
 test('transferencia con retiro: guarda el pedido al precio de la planilla, sin pedir DNI', () => {
@@ -757,6 +757,71 @@ test('utm: Mercado Pago lleva la campaña en la preferencia y la graba en el ped
   env.ctx.mpRegistrarPago('777');
   const p = env.llamar({ action: 'list', tab: 'Pedidos', auth: env.AUTH }).json.rows[0];
   igual(p.utmsource, 'instagram'); igual(p.utmcampaign, 'lista');
+});
+
+
+// ── v49: «¿Cómo nos conociste?» solo en la primera compra ──
+const colPed = (env, fila, t) => { const sh = env.planillas[env.ctx.CRM_ID].getSheetByName('Pedidos'); return sh.rows[fila][sh.rows[0].indexOf(t)]; };
+test('conoció: primera compra sin respuesta se rechaza y no guarda nada', () => {
+  const env = conProductos();
+  const p = Object.assign({}, PEDIDO, { zona: 'retiro' }); delete p.conocio;
+  const r = env.llamar(p).json;
+  igual(r.ok, false); verdad(/conociste/.test(r.error)); verdad(filasDe(env, 'Pedidos') <= 0);
+});
+test('conoció: Redes sociales exige cuál y Otros exige texto', () => {
+  const env = conProductos();
+  igual(env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Redes sociales' })).json.ok, false);
+  igual(env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Otros' })).json.ok, false);
+  igual(env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Cualquiera' })).json.ok, false);
+  igual(env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Redes sociales', conocio_red: 'TikTok', cid: 'r1x' })).json.ok, true);
+  igual(colPed(env, 1, 'Cómo nos conoció'), 'Redes sociales · TikTok');
+});
+test('conoció: Otros guarda el texto limpio', () => {
+  const env = conProductos();
+  igual(env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Otros', conocio_otro: '  un <b>cartel</b>  en la ruta ' })).json.ok, true);
+  igual(colPed(env, 1, 'Cómo nos conoció'), 'Otros · un bcartel/b en la ruta');
+});
+test('conoció: si ya compró (por email o por celular) no se pregunta y usa la primera respuesta', () => {
+  const env = conProductos();
+  env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Facebook' }));
+  igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'ANA@ejemplo.com' }).json.previo, true);
+  igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', telefono: '+54 9 11 5555-0000' }).json.previo, true);
+  igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'otro@ejemplo.com', telefono: '1199998888' }).json.previo, false);
+  // Segunda compra con otro email pero el mismo celular, sin respuesta (o con otra): queda la primera.
+  const r = env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', email: 'ana2@ejemplo.com', cid: 'segunda1', conocio: 'Conocidos' })).json;
+  igual(r.ok, true); igual(colPed(env, 2, 'Cómo nos conoció'), 'Facebook');
+  const p3 = Object.assign({}, PEDIDO, { zona: 'retiro', cid: 'tercera1' }); delete p3.conocio;
+  igual(env.llamar(p3).json.ok, true); igual(colPed(env, 3, 'Cómo nos conoció'), 'Facebook');
+});
+test('conoció: conocio_check no devuelve la respuesta (solo si ya compró)', () => {
+  const env = conProductos();
+  env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro', conocio: 'Facebook' }));
+  const r = env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'ana@ejemplo.com' }).json;
+  igual(JSON.stringify(r).indexOf('Facebook'), -1);
+});
+test('conoció: un pedido cancelado no cuenta como compra previa', () => {
+  const env = conProductos();
+  env.llamar({ action: 'add', tab: 'Pedidos', auth: env.AUTH, cliente: 'Ana', telefono: '1155550000', estado: 'Cancelado', conocio: 'Facebook', detalle: '1x Pinza HHY-70A', monto: '1' });
+  igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', telefono: '1155550000' }).json.previo, false);
+});
+test('conoció: Mercado Pago lo lleva en la preferencia y lo graba en el pedido pagado', () => {
+  const env = conProductos(); let body = null;
+  env.ctx.MP_TOKEN = 'TEST';
+  env.ctx.mpApi = (m, path, b) => {
+    if (m === 'post') { body = b; return { code: 201, json: { init_point: 'https://mp.test/x' } }; }
+    return { code: 200, json: { id: 778, status: 'approved', status_detail: 'accredited', transaction_amount: 176000, external_reference: 'web-2',
+      payment_type_id: 'credit_card', metadata: Object.assign({}, body.metadata) } };
+  };
+  igual(env.llamar(Object.assign({}, PEDIDO, { action: 'mp_preferencia', zona: 'retiro', conocio: 'Redes sociales', conocio_red: 'Instagram' })).json.ok, true);
+  igual(body.metadata.conocio, 'Redes sociales · Instagram');
+  env.ctx.mpRegistrarPago('778');
+  igual(env.llamar({ action: 'list', tab: 'Pedidos', auth: env.AUTH }).json.rows[0].conocio, 'Redes sociales · Instagram');
+});
+test('conoció: el pedido cargado a mano en el CRM guarda el canal', () => {
+  const env = conProductos();
+  env.llamar({ action: 'add', tab: 'Pedidos', auth: env.AUTH, cliente: 'Juan', telefono: '1144443333', estado: 'Entregado', conocio: 'Mercado Libre', detalle: '1x Pinza HHY-70A', monto: '80000' });
+  igual(env.llamar({ action: 'list', tab: 'Pedidos', auth: env.AUTH }).json.rows[0].conocio, 'Mercado Libre');
+  igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', telefono: '11 4444-3333' }).json.previo, true);
 });
 
 console.log(`\n${ok} OK, ${fallas} con error`);

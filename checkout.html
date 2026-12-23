@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="checkout.css?v=20261221a">
+    <link rel="stylesheet" href="checkout.css?v=20261223d">
 </head>
 <body>
 <header class="ck-header">
@@ -114,6 +114,35 @@
                     <div class="ck-campo ck-campo--ancho" id="ckPassWrap" hidden>
                         <label for="ckPass">Elegí una contraseña <i>*</i></label>
                         <input id="ckPass" type="password" autocomplete="new-password" minlength="6" maxlength="60" placeholder="Mínimo 6 caracteres">
+                    </div>
+                </div>
+                <!-- «¿Cómo nos conociste?»: solo en la primera compra (checkout.js lo muestra si el email/celular no compró antes) -->
+                <div class="ck-campos ck-conocio" id="ckConocioWrap" hidden>
+                    <div class="ck-campo ck-campo--ancho">
+                        <label for="ckConocio">¿Cómo nos conociste? <i>*</i></label>
+                        <select id="ckConocio">
+                            <option value="">Elegí una opción…</option>
+                            <option>Mercado Libre</option>
+                            <option>Redes sociales</option>
+                            <option>Web / Google</option>
+                            <option>Facebook</option>
+                            <option>Conocidos</option>
+                            <option>Otros</option>
+                        </select>
+                    </div>
+                    <div class="ck-campo ck-campo--ancho" id="ckConocioRedWrap" hidden>
+                        <label for="ckConocioRed">¿En qué red social? <i>*</i></label>
+                        <select id="ckConocioRed">
+                            <option value="">Elegí la red…</option>
+                            <option>Instagram</option>
+                            <option>TikTok</option>
+                            <option>YouTube</option>
+                            <option value="Otra">Otra</option>
+                        </select>
+                    </div>
+                    <div class="ck-campo ck-campo--ancho" id="ckConocioOtroWrap" hidden>
+                        <label for="ckConocioOtro">Contanos cómo <i>*</i></label>
+                        <input id="ckConocioOtro" maxlength="60" autocomplete="off" placeholder="Ej: lo vi en un corralón, un cartel…">
                     </div>
                 </div>
                 <label class="ck-check"><input type="checkbox" id="ckFactA"> <span><b>Necesito factura A</b><small>Para empresas o responsables inscriptos. Si no la marcás, va factura a consumidor final.</small></span></label>
@@ -280,7 +309,7 @@
 </main>
 
 <script src="utm.js?v=20261104a"></script>
-<script src="checkout.js?v=20261223c"></script>
+<script src="checkout.js?v=20261223d"></script>
     <nav class="pie-legal" aria-label="Información legal" style="max-width:1100px;margin:0 auto;padding:18px 16px 26px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;font:500 13px/1.4 Inter,system-ui,sans-serif;text-align:center">
         <a href="/terminos.html" style="color:#9aa0a6;text-decoration:none">Términos y Condiciones</a>
         <a href="/privacidad.html" style="color:#9aa0a6;text-decoration:none">Política de Privacidad</a>

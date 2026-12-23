@@ -642,7 +642,7 @@ async function renderFacturacion(){
     // Cada venta: monto (facturación) + ganancia (facturación − costo). medible = tiene todos los costos cargados.
     const ventas = pedidos.filter(ventaCobrada).map(p => {
         const g = gananciaPedido(p);
-        return { fecha: parseFechaCRM(p.fecha), monto: montoVenta(p), ganancia: g.ganancia, medible: g.medible, items: parseDetalle(p.detalle), cliente: p.cliente, detalle: p.detalle, id: p.id, web: esPedWeb(p) };
+        return { fecha: parseFechaCRM(p.fecha), monto: montoVenta(p), ganancia: g.ganancia, medible: g.medible, items: parseDetalle(p.detalle), cliente: p.cliente, detalle: p.detalle, id: p.id, web: esPedWeb(p), conocio: p.conocio || '' };
     }).filter(x => x.fecha);
     if (!ventas.length) {
         v.innerHTML = `<div class="panel-vacio"><i class="fas fa-coins"></i><h3>Sin ventas todavía</h3><p>Cargá pedidos y acá vas a ver la facturación y el beneficio por semana, mes y año.</p></div>`;
@@ -664,6 +664,7 @@ async function renderFacturacion(){
     // Listas para desplegar al tocar una tarjeta (más nuevas primero).
     const desc = arr => arr.slice().sort((a,b)=>b.fecha-a.fecha);
     _factListas = { sem: desc(enSemana), mes: desc(enMes), anio: desc(enAnio) };
+    _factCanal = { mes: enMes, anio: enAnio, todo: ventas };
     // Subtítulo de una tarjeta de beneficio: avisa si faltan costos.
     const benSub = b => b.total === 0 ? 'sin ventas' : (b.m === b.total ? 'facturación − costo' : `${b.m} de ${b.total} con costo`);
 
@@ -736,6 +737,12 @@ async function renderFacturacion(){
         </div>
         <div class="fact-panel" id="fact-panel-ben" hidden></div>
 
+        <div class="dash-lista fact-canal">
+            <h4>🧭 Ventas por canal <small>cómo nos conocieron (web + cargadas a mano)</small></h4>
+            <div class="fact-canal-per">${[['mes','Este mes'],['anio','Este año'],['todo','Todo']].map(([k,t])=>`<button type="button" data-per="${k}" class="${k==='anio'?'activo':''}" onclick="pintarFactCanal('${k}')">${t}</button>`).join('')}</div>
+            <div id="factCanalLista">${filasFactCanal('anio')}</div>
+        </div>
+
         <div class="fact-prom">
             <h4>Promedios</h4>
             <div class="fact-prom-grid">
@@ -762,6 +769,29 @@ async function renderFacturacion(){
         </div>`;
 }
 
+// Resumen «Ventas por canal»: cuenta las ventas cobradas (web y manuales) según cómo nos conoció el cliente.
+let _factCanal = { mes: [], anio: [], todo: [] };
+function filasFactCanal(per){
+    const vs = _factCanal[per] || [];
+    if (!vs.length) return `<div class="fact-prod-vacio">Sin ventas en este período.</div>`;
+    const g = {};
+    vs.forEach(x => {
+        const k = canalDe(x); (g[k] = g[k] || { n: 0, monto: 0, sub: {} }); g[k].n++; g[k].monto += x.monto;
+        if (k === 'Redes sociales' || k === 'Otros') { const d = partesConocio(x.conocio).det || 'Sin detalle'; g[k].sub[d] = (g[k].sub[d] || 0) + 1; }
+    });
+    const tot = vs.length;
+    const orden = Object.keys(g).sort((a,b) => (a === 'Sin dato') - (b === 'Sin dato') || g[b].n - g[a].n);
+    return orden.map(k => {
+        const o = g[k], pct = Math.round(o.n * 100 / tot);
+        const sub = Object.entries(o.sub).sort((a,b)=>b[1]-a[1]).map(([d,n])=>`${esc(d)} ${n}`).join(' · ');
+        return `<div class="fact-fila"><span class="fact-et"><span class="fact-et-tit">${esc(k)}</span><small class="fact-nv">${o.n} ${o.n===1?'venta':'ventas'} · ${pct}%${sub ? ' · ' + sub : ''}</small></span>
+            <span class="fact-cifras"><b>${fmtMoney(o.monto)}</b></span></div>`;
+    }).join('');
+}
+function pintarFactCanal(per){
+    document.querySelectorAll('.fact-canal-per button').forEach(b => b.classList.toggle('activo', b.dataset.per === per));
+    const l = document.getElementById('factCanalLista'); if (l) l.innerHTML = filasFactCanal(per);
+}
 // Tocar una tarjeta de Facturación o Beneficio despliega las ventas de ese período debajo.
 // Facturación muestra el monto de cada venta; Beneficio, solo la ganancia de cada una.
 let _factListas = { sem: [], mes: [], anio: [] };
@@ -2787,7 +2817,7 @@ function clientesSelect(selected){
     let opts = clientes.map(c=>`<option value="${esc(c.nombre)}" ${norm(c.nombre)===norm(sel)?'selected':''}>${esc(c.nombre)}</option>`).join('');
     if (sel && !clientes.some(c=>norm(c.nombre)===norm(sel)))
         opts = `<option value="${esc(sel)}" selected>${esc(sel)}</option>` + opts;
-    return `<select id="pdCliente" onchange="autoTel('pd');sugerirConsignacion()"><option value="">— Elegí un cliente —</option>${opts}</select>`;
+    return `<select id="pdCliente" onchange="autoTel('pd');sugerirConsignacion();sugerirConocio()"><option value="">— Elegí un cliente —</option>${opts}</select>`;
 }
 // Pedido nuevo para un cliente mayorista: el estado sugerido es "Consignación" (se puede cambiar).
 function sugerirConsignacion(){
@@ -2895,6 +2925,52 @@ async function borrarRegistro(tab, id){
 // ─── PEDIDOS ────────────────────────────────────────────────────
 let pedidos = [];
 const PEDIDO_ESTADOS = ['Pendiente','Consignación','Entregado','Cancelado'];
+// «¿Cómo nos conoció?»: mismas opciones que el checkout de la web. Se guarda como "Redes sociales · Instagram" / "Otros · texto".
+const CONOCIO_CANALES = ['Mercado Libre','Redes sociales','Web / Google','Facebook','Conocidos','Otros'];
+const CONOCIO_REDES = ['Instagram','TikTok','YouTube','Otra'];
+function partesConocio(v){ const t = String(v || '').trim(); const i = t.indexOf(' · '); return i < 0 ? { canal: t, det: '' } : { canal: t.slice(0, i), det: t.slice(i + 3) }; }
+function canalDe(p){ const c = partesConocio(p && p.conocio).canal; return CONOCIO_CANALES.includes(c) ? c : 'Sin dato'; }
+function camposConocio(valor){
+    const { canal, det } = partesConocio(valor);
+    return `<label>¿Cómo nos conoció?</label>
+        <select id="pdConocio" onchange="pintarConocioPd()"><option value="">— Elegí una opción —</option>${CONOCIO_CANALES.map(c=>`<option ${c===canal?'selected':''}>${c}</option>`).join('')}</select>
+        <div id="pdConocioRedWrap" style="display:${canal==='Redes sociales'?'block':'none'}"><label>¿En qué red social?</label>
+            <select id="pdConocioRed"><option value="">— Elegí la red —</option>${CONOCIO_REDES.map(r=>`<option ${canal==='Redes sociales'&&r===det?'selected':''}>${r}</option>`).join('')}</select></div>
+        <div id="pdConocioOtroWrap" style="display:${canal==='Otros'?'block':'none'}"><label>Contanos cómo</label>
+            <input type="text" id="pdConocioOtro" maxlength="60" value="${canal==='Otros'?esc(det):''}" placeholder="Ej: cartel en la ruta"></div>
+        <div id="pdConocioNota" class="pd-desc"></div>`;
+}
+function pintarConocioPd(){
+    const c = val('pdConocio');
+    document.getElementById('pdConocioRedWrap').style.display = c === 'Redes sociales' ? 'block' : 'none';
+    document.getElementById('pdConocioOtroWrap').style.display = c === 'Otros' ? 'block' : 'none';
+}
+// Devuelve el texto a guardar, '' si no eligió nada, o null si está incompleto.
+function leerConocioPd(){
+    const c = val('pdConocio'); if (!c) return '';
+    if (c === 'Redes sociales') { const r = val('pdConocioRed'); return r ? c + ' · ' + r : null; }
+    if (c === 'Otros') { const t = val('pdConocioOtro').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60); return t.length >= 2 ? c + ' · ' + t : null; }
+    return c;
+}
+// Pedidos anteriores (no cancelados) del mismo cliente: por ID de cliente, celular o nombre.
+function pedidosPreviosDe(nombre, tel, idExcluir){
+    const t = soloDigitos(tel).slice(-10), n = norm(nombre), cli = clientes.find(c => norm(c.nombre) === n);
+    return pedidos.filter(p => String(p.id) !== String(idExcluir || '') && estPed(p.estado) !== 'Cancelado' && (
+        (cli && p.clienteid && String(p.clienteid) === String(cli.id)) || (t.length >= 8 && soloDigitos(p.telefono).slice(-10) === t) || (n && norm(p.cliente) === n)));
+}
+// Al elegir el cliente en un pedido nuevo: si ya compró, completa con su primera respuesta.
+function sugerirConocio(){
+    const sel = document.getElementById('pdConocio'), nota = document.getElementById('pdConocioNota');
+    if (!sel || !nota || document.getElementById('modalTitulo').textContent === 'Editar pedido') return;
+    const prev = pedidosPreviosDe(val('pdCliente'), val('pdTel')).filter(p => p.conocio).sort((a,b) => tsPedLocal(a) - tsPedLocal(b))[0];
+    if (prev) {
+        const v = partesConocio(prev.conocio);
+        sel.value = v.canal; pintarConocioPd();
+        if (v.canal === 'Redes sociales') document.getElementById('pdConocioRed').value = v.det;
+        if (v.canal === 'Otros') document.getElementById('pdConocioOtro').value = v.det;
+        nota.textContent = 'Ya compró antes: se completó con lo que respondió la primera vez.';
+    } else nota.textContent = '';
+}
 // Consignación (pedido de Nicolás 04/12/2026): mercadería que queda en poder de un cliente mayorista, que la
 // paga a medida que la vende. No es deuda ("por cobrar") ni venta (facturación) hasta que se registra el pago.
 const esConsig = p => estPed(p && p.estado) === 'Consignación';
@@ -3078,6 +3154,8 @@ function verPedidoWeb(id){
             ${p.pago === 'Transferencia' ? `<h4><i class="fas fa-receipt"></i> Comprobante de transferencia</h4>
             ${p.comprobante ? `<div class="pw-comp-mini" data-comp="${esc(p.comprobante)}">${skel('chico')}</div>` : `<div class="pw-nota pw-sin-comp"><i class="fas fa-hourglass-half"></i> Todavía no subió el comprobante.</div>`}
             <div class="pw-confirmar">${botonConfirmarPago(p, true)}</div>` : ''}
+            <h4><i class="fas fa-compass"></i> Cómo nos conoció</h4>
+            <div class="pw-datos"><span class="pw-ancho"><b>${p.conocio ? esc(partesConocio(p.conocio).canal) : 'Sin dato'}</b>${p.conocio ? (partesConocio(p.conocio).det ? esc(partesConocio(p.conocio).det) : 'Respondido en su primera compra') : 'Ya había comprado antes de que la web hiciera la pregunta, o no se cargó.'}</span></div>
             <h4><i class="fas fa-wallet"></i> Pago</h4>
             <div class="pw-datos">
                 <span><b>Medio</b>${esc(p.pago || '-')}</span>
@@ -3283,6 +3361,7 @@ function pintarPedidos(lista){
                 ${g.medible&&g.costo>0?`<span class="rec-gan ${g.ganancia>=0?'gan-pos':'gan-neg'}"><i class="fas fa-arrow-trend-up"></i> ${fmtMoney(g.ganancia)} · ${g.pct}%</span>`:''}
                 ${p.envio==='Sí'?`<span><i class="fas fa-truck"></i> Envío${p.enviocobrado==='Sí'?(montoTxt(p.enviomonto)?' '+montoTxt(p.enviomonto):' cobrado'):' sin cobrar'}</span>`:''}
                 ${p.telefono?`<span><i class="fas fa-phone"></i> ${esc(p.telefono)}</span>`:''}
+                ${p.conocio?`<span title="Cómo nos conoció"><i class="fas fa-compass"></i> ${esc(p.conocio)}</span>`:''}
             </div>
             <div class="rec-acciones">
                 <select class="rec-estado ${estPed(p.estado)==='Entregado'?'est-entregado':estPed(p.estado)==='Cancelado'?'est-cancelado':esConsig(p)?'est-consignacion':'est-pendiente'}" onchange="cambiarEstadoRegistro('Pedidos','${p.id}',this.value)">
@@ -3552,12 +3631,14 @@ function abrirFormPedido(id, prefill){
                 </div>
                 <label>Estado</label>
                 <select id="pdEstado">${PEDIDO_ESTADOS.map(e=>`<option ${e===estPed(p.estado)?'selected':''}>${e}</option>`).join('')}</select>
+                ${camposConocio(p.conocio)}
                 <label>Notas</label>
                 <textarea id="pdNotas" rows="2">${esc(p.notas)}</textarea>
                 <button type="submit" class="panel-form-submit" id="btnGuardarPed">Guardar</button>
             </form>`;
         renderPedidoItems();
         abrirModal();
+        if (!id && !p.conocio) sugerirConocio();
     });
 }
 // Alterna entre elegir un cliente existente y cargar uno nuevo, dentro del form de pedido.
@@ -3615,6 +3696,11 @@ async function guardarPedido(e,id){
     const envCobr = (envio==='Sí' && document.getElementById('pdEnvioCobr').checked)?'Sí':'No';
     const envMonto = envCobr==='Sí' ? String(val('pdEnvioMonto').replace(/[^\d]/g,'')) : '';
     const datos={ cliente:clienteNombre, fecha:val('pdFecha'), telefono:clienteTel, detalle, monto:String(monto), estado:val('pdEstado'), notas:val('pdNotas'), envio, enviocobrado:envCobr, enviomonto:envMonto };
+    // «¿Cómo nos conoció?»: obligatorio en la primera compra del cliente (igual que en la web).
+    const conocio = leerConocioPd();
+    if (conocio === null) { btn.disabled=false; btn.textContent='Guardar'; alert(val('pdConocio')==='Redes sociales' ? 'Elegí en qué red social nos conoció.' : 'Escribí cómo nos conoció.'); return; }
+    if (!conocio && !id && !pedidosPreviosDe(clienteNombre, clienteTel).length) { btn.disabled=false; btn.textContent='Guardar'; alert('Es su primera compra: elegí cómo nos conoció.'); document.getElementById('pdConocio').focus(); return; }
+    if (conocio || id) datos.conocio = conocio;
     // Costo congelado: al cargar el pedido o si cambian los productos, se guarda el costo de hoy; si no, queda el que tenía.
     const pedOrig = id ? pedidos.find(x => x.id === id) : null;
     if (!pedOrig || pedOrig.detalle !== detalle || !(numAR(pedOrig.costo) > 0)) { const ch = costoHoyPedido({ detalle }); if (ch.medible && ch.costo) datos.costo = String(ch.costo); }

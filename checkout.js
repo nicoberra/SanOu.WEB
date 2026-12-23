@@ -32,7 +32,7 @@
     try { cart = JSON.parse(ls.get(CART_KEY) || '[]').filter(i => i && i.name && i.qty > 0); } catch (e) { cart = []; }
 
     // Estado de la entrega: zona = 'retiro' | 'capital' | 'gba1' | 'gba2' | 'gba3' | 'interior' | '' (falta definir)
-    const st = { pago: 'mp', entrega: 'retiro', zona: 'retiro', lugar: '' };
+    const st = { pago: 'mp', entrega: 'retiro', zona: 'retiro', lugar: '', conocioClave: '', conocioPrevio: null };
 
     // Primera foto del producto (misma regla que la tienda: productos/<categoría>/<carpeta>/1.jpg).
     function fotoDe(p) {
@@ -222,10 +222,42 @@
             $('ckEmail').value = r.cliente.email || email;
             $('ckTel').value = r.cliente.telefono || $('ckTel').value;
             pintarCuenta();
+            chequearConocio();
         } catch (x) {
             err.textContent = /timeout|network/.test(String(x.message)) ? 'No pudimos conectarnos. Probá de nuevo.' : x.message;
         }
         btn.disabled = false; btn.textContent = 'Entrar y completar mis datos';
+    }
+
+    // ── «¿Cómo nos conociste?» (solo en la primera compra) ──
+    // Se pregunta al backend si ese email o celular ya compró; si ya compró, no se muestra (el backend usa su primera respuesta).
+    function conocioClave() {
+        const em = $('ckEmail').value.trim().toLowerCase(), tel = $('ckTel').value.replace(/\D/g, '');
+        return (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? em : '') + '|' + (tel.length >= 8 ? tel.slice(-10) : '');
+    }
+    function mostrarConocio(ver) {
+        $('ckConocioWrap').hidden = !ver;
+        if (!ver) ['ckConocio', 'ckConocioRed', 'ckConocioOtro'].forEach(id => { $(id).value = ''; marcar(id, ''); });
+        pintarConocio();
+    }
+    function pintarConocio() {
+        const c = $('ckConocio').value;
+        $('ckConocioRedWrap').hidden = c !== 'Redes sociales';
+        $('ckConocioOtroWrap').hidden = c !== 'Otros';
+    }
+    let _conocioPend = null;
+    async function chequearConocio() {
+        const clave = conocioClave();
+        if (clave === '|') return;                                   // todavía no hay email ni celular válidos
+        if (clave === st.conocioClave && st.conocioPrevio !== null) return;
+        if (_conocioPend && _conocioPend.clave === clave) return _conocioPend.p;
+        const [em, tel] = clave.split('|');
+        const p = jsonp({ action: 'conocio_check', tab: 'Clientes', email: em, telefono: tel })
+            .then(r => { st.conocioPrevio = !!(r && r.ok && r.previo); })
+            .catch(() => { st.conocioPrevio = false; })                // sin conexión: se pregunta (si ya compró, el backend igual usa la primera respuesta)
+            .then(() => { if (conocioClave() === clave) { st.conocioClave = clave; mostrarConocio(!st.conocioPrevio); } _conocioPend = null; });
+        _conocioPend = { clave, p };
+        return p;
     }
 
     function validar() {
@@ -235,6 +267,12 @@
             ['ckTel', v('ckTel').replace(/\D/g, '').length >= 8 ? '' : 'Celular con código de área (ej: 11 2345-6789).'],
             ['ckEmail', /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('ckEmail')) ? '' : 'Revisá el email.']
         ];
+        if (!$('ckConocioWrap').hidden) {
+            const c = $('ckConocio').value;
+            reglas.push(['ckConocio', c ? '' : 'Elegí cómo nos conociste.']);
+            if (c === 'Redes sociales') reglas.push(['ckConocioRed', $('ckConocioRed').value ? '' : 'Elegí en qué red social.']);
+            if (c === 'Otros') reglas.push(['ckConocioOtro', v('ckConocioOtro').length >= 2 ? '' : 'Contanos cómo nos conociste.']);
+        }
         if (st.cuenta === 'crear') reglas.push(['ckPass', $('ckPass').value.length >= 6 ? '' : 'La contraseña tiene que tener 6 caracteres o más.']);
         if ($('ckFactA').checked) reglas.push(
             ['ckRazon', v('ckRazon').length >= 3 ? '' : 'Razón social o nombre.'],
@@ -288,11 +326,13 @@
     async function enviar(e) {
         e.preventDefault();
         error('');
+        if (conocioClave() !== st.conocioClave || st.conocioPrevio === null) { $('ckBtn').disabled = true; try { await chequearConocio(); } finally { $('ckBtn').disabled = false; } }
         if (!validar()) return;
         const datos = {
             nombre: $('ckNombre').value.trim(), telefono: $('ckTel').value.trim(), email: $('ckEmail').value.trim(),
             zona: st.entrega === 'retiro' ? 'retiro' : st.zona
         };
+        if (!$('ckConocioWrap').hidden) Object.assign(datos, { conocio: $('ckConocio').value, conocio_red: $('ckConocio').value === 'Redes sociales' ? $('ckConocioRed').value : '', conocio_otro: $('ckConocio').value === 'Otros' ? $('ckConocioOtro').value.trim() : '' });
         if ($('ckFactA').checked) Object.assign(datos, { fa: '1', razon: $('ckRazon').value.trim(), cuit: $('ckCuit').value.replace(/\D/g, ''), condiva: $('ckIva').value, domfiscal: $('ckDomF').value.trim() });
         if (st.entrega === 'envio') Object.assign(datos, { dni: $('ckDni').value.replace(/\D/g, ''), cp: $('ckCp').value.trim(), direccion: $('ckDir').value.trim(), localidad: $('ckLoc').value.trim(), lugar: st.lugar });
         const items = cart.map(i => ({ nombre: i.sheetName || i.name, qty: i.qty }));   // el backend busca por el nombre de la planilla (auditoría 10/12)
@@ -320,6 +360,7 @@
             gracias(r, datos);
         } catch (err) {
             const m = String(err && err.message || '');
+            if (/conociste/.test(m)) { st.conocioPrevio = false; st.conocioClave = conocioClave(); mostrarConocio(true); $('ckConocio').focus(); }
             error(/timeout|network/.test(m) ? 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.' : m);
             btn.disabled = false; $('ckBtnTxt').textContent = txt;
         }
@@ -466,6 +507,7 @@
             $('ckNombre').value = ''; $('ckEmail').value = ''; $('ckTel').value = '';
             ['ckDni', 'ckCp', 'ckDir', 'ckLoc', 'ckLogEmail', 'ckLogPass', 'ckPass', 'ckRazon', 'ckCuit', 'ckDomF'].forEach(id => { if ($(id)) $(id).value = ''; });
             st.cuenta = 'sin'; document.querySelector('input[name="cuenta"][value="sin"]').checked = true; pintarCuenta();
+            st.conocioClave = ''; st.conocioPrevio = null; mostrarConocio(false);
         });
         pintarCuenta();
         $('ckFactA').addEventListener('change', () => { $('ckFact').hidden = !$('ckFactA').checked; if ($('ckFactA').checked) $('ckRazon').focus(); });
@@ -478,6 +520,11 @@
         const filtrar = (id, re, max, mayus) => $(id).addEventListener('input', () => { const el = $(id); let x = el.value.replace(re, ''); if (mayus) x = x.toUpperCase(); if (max) x = x.slice(0, max); if (x !== el.value) el.value = x; });
         filtrar('ckDni', /\D/g, 9); filtrar('ckTel', /[^\d+\s()\-]/g, 25); filtrar('ckCp', /[^A-Za-z0-9]/g, 8, true);
         ['ckNombre', 'ckTel', 'ckEmail', 'ckDni', 'ckCp', 'ckDir', 'ckLoc', 'ckRazon', 'ckCuit', 'ckDomF'].forEach(id => $(id).addEventListener('input', () => { if ($(id).closest('.ck-campo').classList.contains('es-error')) marcar(id, ''); }));
+        ['ckEmail', 'ckTel'].forEach(id => $(id).addEventListener('change', chequearConocio));
+        $('ckConocio').addEventListener('change', () => { pintarConocio(); marcar('ckConocio', ''); if ($('ckConocio').value === 'Redes sociales') $('ckConocioRed').focus(); else if ($('ckConocio').value === 'Otros') $('ckConocioOtro').focus(); });
+        $('ckConocioRed').addEventListener('change', () => marcar('ckConocioRed', ''));
+        $('ckConocioOtro').addEventListener('input', () => marcar('ckConocioOtro', ''));
+        chequearConocio();                                             // si ya vienen el email/celular guardados
         $('ckForm').addEventListener('submit', enviar);
         activarCopiar();
         // Volver con "atrás" desde Mercado Pago: reactivar el botón.
