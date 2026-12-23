@@ -2934,16 +2934,16 @@ function camposConocio(valor){
     const { canal, det } = partesConocio(valor);
     return `<label>¿Cómo nos conoció?</label>
         <select id="pdConocio" onchange="pintarConocioPd()"><option value="">— Elegí una opción —</option>${CONOCIO_CANALES.map(c=>`<option ${c===canal?'selected':''}>${c}</option>`).join('')}</select>
-        <div id="pdConocioRedWrap" style="display:${canal==='Redes sociales'?'block':'none'}"><label>¿En qué red social?</label>
+        <div id="pdConocioRedWrap" class="pd-conocio-sub" style="display:${canal==='Redes sociales'?'flex':'none'}"><label>¿En qué red social?</label>
             <select id="pdConocioRed"><option value="">— Elegí la red —</option>${CONOCIO_REDES.map(r=>`<option ${canal==='Redes sociales'&&r===det?'selected':''}>${r}</option>`).join('')}</select></div>
-        <div id="pdConocioOtroWrap" style="display:${canal==='Otros'?'block':'none'}"><label>Contanos cómo</label>
+        <div id="pdConocioOtroWrap" class="pd-conocio-sub" style="display:${canal==='Otros'?'flex':'none'}"><label>Contanos cómo</label>
             <input type="text" id="pdConocioOtro" maxlength="60" value="${canal==='Otros'?esc(det):''}" placeholder="Ej: cartel en la ruta"></div>
         <div id="pdConocioNota" class="pd-desc"></div>`;
 }
 function pintarConocioPd(){
     const c = val('pdConocio');
-    document.getElementById('pdConocioRedWrap').style.display = c === 'Redes sociales' ? 'block' : 'none';
-    document.getElementById('pdConocioOtroWrap').style.display = c === 'Otros' ? 'block' : 'none';
+    document.getElementById('pdConocioRedWrap').style.display = c === 'Redes sociales' ? 'flex' : 'none';
+    document.getElementById('pdConocioOtroWrap').style.display = c === 'Otros' ? 'flex' : 'none';
 }
 // Devuelve el texto a guardar, '' si no eligió nada, o null si está incompleto.
 function leerConocioPd(){

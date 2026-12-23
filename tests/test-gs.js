@@ -799,6 +799,12 @@ test('conoció: conocio_check no devuelve la respuesta (solo si ya compró)', ()
   const r = env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'ana@ejemplo.com' }).json;
   igual(JSON.stringify(r).indexOf('Facebook'), -1);
 });
+test('conoció: la consulta tiene límite propio (4 por email cada 10 min)', () => {
+  const env = conProductos();
+  for (let i = 0; i < 4; i++) igual(env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'x@ejemplo.com' }).json.ok, true);
+  const r = env.llamar({ action: 'conocio_check', tab: 'Clientes', email: 'x@ejemplo.com' }).json;
+  igual(r.ok, false); verdad(/Demasiadas/.test(r.error));
+});
 test('conoció: un pedido cancelado no cuenta como compra previa', () => {
   const env = conProductos();
   env.llamar({ action: 'add', tab: 'Pedidos', auth: env.AUTH, cliente: 'Ana', telefono: '1155550000', estado: 'Cancelado', conocio: 'Facebook', detalle: '1x Pinza HHY-70A', monto: '1' });
