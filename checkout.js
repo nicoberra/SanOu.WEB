@@ -297,7 +297,7 @@
         if (st.entrega === 'envio') Object.assign(datos, { dni: $('ckDni').value.replace(/\D/g, ''), cp: $('ckCp').value.trim(), direccion: $('ckDir').value.trim(), localidad: $('ckLoc').value.trim(), lugar: st.lugar });
         const items = cart.map(i => ({ nombre: i.sheetName || i.name, qty: i.qty }));   // el backend busca por el nombre de la planilla (auditoría 10/12)
         ls.set('kl_name', datos.nombre); ls.set('kl_email', datos.email); ls.set('kl_phone', datos.telefono);
-        if (st.entrega === 'envio') ls.set('sanou_envio', JSON.stringify({ dni: datos.dni, cp: datos.cp, direccion: datos.direccion, localidad: datos.localidad }));
+        if (st.entrega === 'envio') ls.set('sanou_envio', JSON.stringify({ dni: datos.dni, cp: datos.cp, direccion: datos.direccion, localidad: datos.localidad, t: Date.now() }));
         const btn = $('ckBtn'), txt = $('ckBtnTxt').textContent;
         btn.disabled = true; $('ckBtnTxt').textContent = 'Procesando…';
         try {
@@ -442,7 +442,10 @@
         $('ckNombre').value = ls.get('kl_name') || '';
         $('ckEmail').value = ls.get('kl_email') || '';
         $('ckTel').value = ls.get('kl_phone') || '';
-        try { const env = JSON.parse(ls.get('sanou_envio') || 'null'); if (env) { $('ckDni').value = env.dni || ''; $('ckCp').value = env.cp || ''; $('ckDir').value = env.direccion || ''; $('ckLoc').value = env.localidad || ''; } } catch (e) {}
+        try { let env = JSON.parse(ls.get('sanou_envio') || 'null');
+            // DNI y dirección guardados vencen a los 30 días (o si son de antes de que se guardara la fecha).
+            if (env && !(env.t > Date.now() - 30 * 864e5)) { env = null; try { localStorage.removeItem('sanou_envio'); } catch (e) {} }
+            if (env) { $('ckDni').value = env.dni || ''; $('ckCp').value = env.cp || ''; $('ckDir').value = env.direccion || ''; $('ckLoc').value = env.localidad || ''; } } catch (e) {}
         $('ckProv').innerHTML = '<option value="">Elegí tu provincia…</option><option value="CABA">Ciudad de Buenos Aires (CABA)</option><option value="BA">Buenos Aires</option><optgroup label="Resto del país">' + PROVINCIAS.map(p => `<option value="${p}">${p}</option>`).join('') + '</optgroup>';
         $('ckPart').innerHTML = '<option value="">Elegí tu partido…</option>' + Object.keys(PARTIDOS).map(z => `<optgroup label="${ZONAS[z].n} · ${fmt(ZONAS[z].p)}">${PARTIDOS[z].map((p, i) => `<option value="${z}|${i}">${p}</option>`).join('')}</optgroup>`).join('') + '<option value="otro">Otro partido (Vía Cargo, a coordinar)</option>';
         document.querySelectorAll('input[name="pago"]').forEach(r => r.addEventListener('change', () => { st.pago = r.value; pintar(); }));

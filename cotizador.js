@@ -52,7 +52,7 @@ function accesoVigente() {
         const c = parseInt(localStorage.getItem('sanou_cotiz_ok')  || '0', 10);
         const p = parseInt(localStorage.getItem('sanou_panel_ok') || '0', 10);
         // Además de la sesión, requiere tener guardada la clave (hash) para autorizar el backend.
-        return (c > Date.now() || p > Date.now()) && !!localStorage.getItem('sanou_auth');
+        return (c > Date.now() || p > Date.now()) && String(localStorage.getItem('sanou_auth') || '').startsWith('ses_');
     } catch (e) { return false; }
 }
 
@@ -81,8 +81,9 @@ async function probarClave() {
         const h = await huella(val);
         let r = null;
         try { r = await cotizApi({ action: 'panel_login', h: h }); } catch (e) {}
-        if (r && r.ok) {
-            try { localStorage.setItem('sanou_auth', h); } catch (e) {}
+        if (r && r.ok && r.token) {
+            // Se guarda solo el token de sesión (se anula al salir), nunca la huella de la clave.
+            try { localStorage.setItem('sanou_auth', r.token); } catch (e) {}
             desbloquear();
         } else if (r && r.error) {
             err.textContent = r.error; err.classList.add('on');
