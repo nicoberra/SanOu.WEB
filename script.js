@@ -467,7 +467,7 @@ function registrarCliente(e) {
 }
 
 function cerrarSesionCliente() {
-    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad','kl_cuenta'].forEach(k => localStorage.removeItem(k));
+    ['kl_email','kl_name','kl_phone','kl_empresa','kl_ciudad','kl_cuenta','sanou_envio'].forEach(k => localStorage.removeItem(k));
     try { sessionStorage.removeItem('sanou_cta'); } catch (e) {}
     klUserEmail = null; klUserName = null;
     actualizarSeccionRegistro();

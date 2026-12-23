@@ -462,8 +462,9 @@
         $('ckLogBtn').addEventListener('click', entrarCuenta);
         $('ckLogPass').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); entrarCuenta(); } });
         $('ckSalir').addEventListener('click', () => {
-            try { ['kl_name', 'kl_email', 'kl_phone'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sanou_cta'); } catch (e) {}
+            try { ['kl_name', 'kl_email', 'kl_phone', 'sanou_envio'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sanou_cta'); } catch (e) {}
             $('ckNombre').value = ''; $('ckEmail').value = ''; $('ckTel').value = '';
+            ['ckDni', 'ckCp', 'ckDir', 'ckLoc'].forEach(id => { if ($(id)) $(id).value = ''; });
             st.cuenta = 'sin'; document.querySelector('input[name="cuenta"][value="sin"]').checked = true; pintarCuenta();
         });
         pintarCuenta();

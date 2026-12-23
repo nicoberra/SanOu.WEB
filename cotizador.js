@@ -61,8 +61,10 @@ function desbloquear() {
     document.body.classList.remove('bloqueado');
 }
 
-function cerrarSesionCotizador() {
-    try { localStorage.removeItem('sanou_cotiz_ok'); } catch (e) {}
+async function cerrarSesionCotizador() {
+    // Anula la sesión en el servidor y borra todo lo guardado (igual que el panel).
+    try { const tok = localStorage.getItem('sanou_auth') || ''; if (tok.startsWith('ses_')) await cotizApi({ action: 'panel_logout', tok }); } catch (e) {}
+    try { ['sanou_cotiz_ok', 'sanou_panel_ok', 'sanou_auth'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
     location.reload();
 }
 
@@ -456,7 +458,7 @@ function llenarSelectClientes() {
     if (!sel) return;
     const ord = _cotClientes.slice().sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
     sel.innerHTML = '<option value="">— Cargar un cliente ya ingresado… —</option>' +
-        ord.map(c => `<option value="${c.id}">${(c.nombre || '(sin nombre)')}${c.razon ? ' — ' + c.razon : ''}</option>`).join('');
+        ord.map(c => `<option value="${esc(c.id)}">${esc(c.nombre || '(sin nombre)')}${c.razon ? ' — ' + esc(c.razon) : ''}</option>`).join('');
 }
 // Al elegir un cliente, completa los campos del cotizador y recuerda su ID.
 function elegirClienteCotizador(id) {
