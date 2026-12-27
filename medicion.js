@@ -157,3 +157,42 @@
         if (document.readyState === 'complete') listo(); else w.addEventListener('load', listo);
     }
 })();
+
+// Pestaña que te llama (pedido de Nicolás vía NB.studio, 27/12/2026): al irse a otra pestaña cambia el título y el
+// ícono; al volver los restaura (el título real de ese momento, no uno fijo) y en compu saluda una vez por visita.
+// Fuera del checkout, la pantalla de pago y el panel.
+(function () {
+    if (/\/(checkout|pago|panel|cotizar|mayorista)(\.html)?$/.test(location.pathname)) return;
+    var iconoOrig = null;   // el ícono se busca en cada evento (otro script puede reemplazar el <link>)
+    function icono() { return document.querySelector('link[rel="icon"]'); }
+    var iconoAusente = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#FFD700"/><text x="32" y="45" font-size="36" text-anchor="middle">👀</text></svg>');
+    var compu = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    var tituloReal = null, saludo = false;
+    function hayCarrito() { try { return JSON.parse(localStorage.getItem('sanou_cart') || '[]').length > 0; } catch (e) { return false; } }
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            if (tituloReal === null) tituloReal = document.title;
+            document.title = hayCarrito() ? '¡Volvé! Tu carrito te espera 🛒' : '¡Volvé! Tu herramienta te espera 🔧';
+            var ic = icono(); if (ic) { if (ic.getAttribute('href') !== iconoAusente) iconoOrig = ic.getAttribute('href'); ic.setAttribute('href', iconoAusente); }
+            return;
+        }
+        if (tituloReal !== null) { document.title = tituloReal; tituloReal = null; }
+        var ic2 = icono(); if (ic2 && iconoOrig) { ic2.setAttribute('href', iconoOrig); iconoOrig = null; }
+        if (!compu || saludo || !document.body) return;
+        saludo = true;
+        if (!document.getElementById('sanouVolvisteCss')) {
+            var st = document.createElement('style'); st.id = 'sanouVolvisteCss';
+            st.textContent = '.sanou-volviste{position:fixed;left:50%;bottom:28px;z-index:9999;margin:0;padding:13px 22px;border-radius:999px;background:#111;color:#fff;font:700 15px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;box-shadow:0 14px 34px rgba(0,0,0,.28);border:2px solid #FFD700;pointer-events:none;opacity:0;transform:translate(-50%,24px) scale(.92);transition:opacity .25s ease,transform .5s cubic-bezier(.34,1.56,.64,1)}' +
+                '.sanou-volviste.is-in{opacity:1;transform:translate(-50%,0) scale(1)}' +
+                '@media (max-width:700px){.sanou-volviste{bottom:96px}}' +
+                '@media (prefers-reduced-motion:reduce){.sanou-volviste{transition:opacity .2s;transform:translate(-50%,0)}}';
+            document.head.appendChild(st);
+        }
+        var aviso = document.createElement('p');
+        aviso.className = 'sanou-volviste'; aviso.setAttribute('role', 'status');
+        aviso.textContent = hayCarrito() ? '¡Volviste! 👋 Tu carrito sigue acá' : '¡Volviste! 👋 Seguimos donde quedamos';
+        document.body.appendChild(aviso);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { aviso.classList.add('is-in'); }); });
+        setTimeout(function () { aviso.classList.remove('is-in'); setTimeout(function () { aviso.remove(); }, 450); }, 3000);
+    });
+})();
