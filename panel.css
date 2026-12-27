@@ -158,6 +158,8 @@ body:not(.bloqueado) .panel-lock{display:none}
 .pd-nuevo-cli{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:none;border:none;
     color:var(--am);font-weight:700;font-size:.82rem;cursor:pointer;padding:4px 2px}
 .pd-nuevo-cli:active{opacity:.6}
+.pd-nuevo-datos{margin-top:10px;padding:12px;border-radius:12px;background:rgba(0,0,0,.03);border:1px solid rgba(0,0,0,.06)}
+.pd-nuevo-datos > label:first-of-type{margin-top:8px}
 .cli-card:hover{border-color:rgba(255,212,0,.28)}
 
 /* ── Ficha del cliente + historial ── */

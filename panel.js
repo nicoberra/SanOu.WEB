@@ -3606,6 +3606,25 @@ function abrirFormPedido(id, prefill){
                 <div id="pdUsuarioNuevo" style="display:none">
                     <input type="text" id="pdNuevoNombre" placeholder="Nombre del cliente nuevo" autocomplete="off">
                     <button type="button" class="pd-nuevo-cli" onclick="pedNuevoCliente(false)"><i class="fas fa-arrow-left"></i> Elegir uno existente</button>
+                    <!-- Mismos datos que la ficha de Clientes (pedido de Nicolás 27/12/2026): se guardan en el cliente al crear el pedido. -->
+                    <div class="pd-nuevo-datos">
+                        <div class="panel-form-2">
+                            <div><label>Razón social</label><input type="text" id="pdNRazon" autocomplete="off"></div>
+                            <div><label>CUIT</label><input type="text" id="pdNCuit" inputmode="numeric" autocomplete="off"></div>
+                        </div>
+                        <label>Email</label>
+                        <input type="email" id="pdNEmail" autocomplete="off">
+                        <div class="panel-form-2">
+                            <div><label>Empresa / Rubro</label><input type="text" id="pdNEmpresa" autocomplete="off"></div>
+                            <div><label>Ciudad</label><input type="text" id="pdNCiudad" autocomplete="off"></div>
+                        </div>
+                        <label>Dirección</label>
+                        <input type="text" id="pdNDireccion" autocomplete="off">
+                        <label class="cli-may-check"><input type="checkbox" id="pdNMayorista" onchange="if(this.checked){const e=document.getElementById('pdEstado');if(e&&e.value==='Pendiente')e.value='Consignación';}">
+                            <span><b>Cliente mayorista (a consignación)</b><small>Le dejás mercadería y te la paga a medida que la vende.</small></span></label>
+                        <label>Notas del cliente</label>
+                        <textarea id="pdNNotasCli" rows="2"></textarea>
+                    </div>
                 </div>
                 <div class="panel-form-2">
                     <div><label>Teléfono</label><input type="tel" inputmode="tel" id="pdTel" value="${esc(p.telefono)}" readonly placeholder="Se completa solo"></div>
@@ -3675,10 +3694,12 @@ async function guardarPedido(e,id){
         clienteNombre = nombreNuevo;
         clienteTel = limpiarTel(clienteTel);
         try {
-            const rc = await crmW({ action:'add', tab:'Clientes', nombre:clienteNombre, telefono:clienteTel, origen:'pedido', ...(pedidoCid ? { cid: pedidoCid + 'k' } : {}) });
+            const extra = { razon:val('pdNRazon'), cuit:val('pdNCuit'), email:val('pdNEmail'), empresa:val('pdNEmpresa'), ciudad:val('pdNCiudad'),
+                direccion:val('pdNDireccion'), notas:val('pdNNotasCli'), tipo:(document.getElementById('pdNMayorista')||{}).checked ? 'Mayorista' : '' };
+            const rc = await crmW({ action:'add', tab:'Clientes', nombre:clienteNombre, telefono:clienteTel, origen:'pedido', ...extra, ...(pedidoCid ? { cid: pedidoCid + 'k' } : {}) });
             clienteId = (rc&&rc.id) || '';
             // Sumarlo a la lista local para que aparezca al instante en Clientes.
-            clientes.unshift({ id: clienteId||('tmp'+Date.now()), fecha:'', nombre:clienteNombre, telefono:clienteTel, origen:'pedido' });
+            clientes.unshift({ id: clienteId||('tmp'+Date.now()), fecha:'', nombre:clienteNombre, telefono:clienteTel, origen:'pedido', ...extra });
             cacheSet('clientes', clientes);
         } catch(err){ /* si falla el alta del cliente, igual guardamos el pedido con el nombre escrito */ }
     } else {
