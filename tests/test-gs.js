@@ -372,7 +372,7 @@ test('comprobante: acepta HEIC de iPhone y PDF', () => {
   igual(env2.llamar({}, { action: 'subir_comprobante', pedido: r2.pedido, ut: r2.ut, data: 'data:application/pdf;base64,' + Buffer.from('%PDF').toString('base64') }).json.ok, true);
 });
 
-test('comprobante: si Drive falla, mensaje claro al cliente, aviso a Telegram y el pedido sigue esperando', () => {
+test('comprobante: si Drive falla, mensaje claro al cliente, aviso en la app (no Telegram) y el pedido sigue esperando', () => {
   const env = conProductos();
   const r = env.llamar(Object.assign({}, PEDIDO, { zona: 'retiro' })).json;
   env.ctx.DriveApp.createFolder = () => { throw new Error('No cuentas con el permiso para llamar a DriveApp.createFolder.'); };
@@ -382,7 +382,8 @@ test('comprobante: si Drive falla, mensaje claro al cliente, aviso a Telegram y 
   const j = env.llamar({}, { action: 'subir_comprobante', pedido: r.pedido, ut: r.ut, data: 'data:image/jpeg;base64,AAAA' }).json;
   igual(j.ok, false);
   verdad(/WhatsApp/.test(j.error) && !/Exception|DriveApp/.test(j.error), 'mensaje claro, sin el error técnico');
-  verdad(env.fetches.slice(antes).some(u => /telegram/.test(u)), 'llega el aviso');
+  verdad(!env.fetches.slice(antes).some(u => /telegram/.test(u)), 'nada va a Telegram');
+  verdad(/COMPROBANTE/.test(env.ctx.CacheService.getScriptCache().get('push_ultimos') || ''), 'llega el aviso a la app');
   const sh = env.planillas[env.ctx.CRM_ID].getSheetByName('Pedidos'), h = sh.rows[0], f = sh.rows[1];
   igual(f[h.indexOf('Estado del pago')], 'Esperando transferencia');
 });
