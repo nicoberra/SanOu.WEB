@@ -188,6 +188,42 @@ test('sesiones: la clave fija no autoriza, el token sí, y Salir lo anula', () =
   igual(env.llamar({ action: 'list', tab: 'Clientes', auth: env.AUTH }).json.error, 'No autorizado');
 });
 
+test('sesiones: mil ingresos de un robot no cierran el celu ni la compu', () => {
+  const env = entorno(), H = env.props.PANEL_PASS_HASH;
+  const celu = env.llamar({ action: 'panel_login', h: H, dev: 'd_celu0000000000000001' }).json;
+  const compu = env.llamar({ action: 'panel_login', h: H, dev: 'd_compu000000000000001' }).json;
+  igual(celu.dias, 90);
+  for (let i = 0; i < 120; i++) env.llamar({ action: 'panel_login', h: H });   // otro sistema entrando sin dispositivo
+  igual(env.llamar({ action: 'list', tab: 'Clientes', auth: celu.token }).json.ok, true, 'celu');
+  igual(env.llamar({ action: 'list', tab: 'Clientes', auth: compu.token }).json.ok, true, 'compu');
+});
+
+test('sesiones: volver a entrar en el mismo dispositivo reemplaza su sesión (no suma)', () => {
+  const env = entorno(), H = env.props.PANEL_PASS_HASH;
+  const a = env.llamar({ action: 'panel_login', h: H, dev: 'd_celu0000000000000001' }).json.token;
+  const b = env.llamar({ action: 'panel_login', h: H, dev: 'd_celu0000000000000001' }).json.token;
+  igual(env.llamar({ action: 'list', tab: 'Clientes', auth: a }).json.error, 'No autorizado');
+  igual(env.llamar({ action: 'list', tab: 'Clientes', auth: b }).json.ok, true);
+  for (let i = 0; i < 60; i++) env.llamar({ action: 'panel_login', h: H, dev: 'd_otro' + String(i).padStart(14, '0') });
+  verdad(Object.keys(JSON.parse(env.props.PANEL_SESIONES).s).length <= 40, 'tope de dispositivos');
+  verdad(env.props.PANEL_SESIONES.length < 8000, 'entra en una propiedad de script');
+});
+
+test('sesiones: se renuevan solas con el uso y vencen a los 90 días sin usar', () => {
+  const env = entorno(), H = env.props.PANEL_PASS_HASH;
+  const t = env.llamar({ action: 'panel_login', h: H, dev: 'd_celu0000000000000001' }).json.token;
+  const D = vm.runInContext('Date', env.ctx), real = D.now; let ahora = real();
+  D.now = () => ahora;
+  try {
+    ahora += 80 * 864e5;   // 80 días después: sigue entrando y se renueva
+    igual(env.llamar({ action: 'list', tab: 'Clientes', auth: t }).json.ok, true);
+    ahora += 80 * 864e5;   // 160 días desde el ingreso, 80 desde el último uso
+    igual(env.llamar({ action: 'list', tab: 'Clientes', auth: t }).json.ok, true);
+    ahora += 91 * 864e5;   // 91 días sin usarla
+    igual(env.llamar({ action: 'list', tab: 'Clientes', auth: t }).json.error, 'No autorizado');
+  } finally { D.now = real; }
+});
+
 test('sesiones: cambiar la clave anula todos los dispositivos', () => {
   const env = entorno();
   igual(env.llamar({ action: 'list', tab: 'Clientes', auth: env.AUTH }).json.ok, true);

@@ -356,7 +356,7 @@
             const r = await jsonp(Object.assign({ action: accion, tab: 'Clientes', items: JSON.stringify(items), cid: cid(JSON.stringify(datos) + '|' + JSON.stringify(items) + '|' + st.pago)   /* todos los datos: si corrige algo y reintenta, es otro pedido (auditoría 24/11) */ }, utm, datos));
             if (!r || !r.ok) throw new Error((r && r.error) || 'No pudimos procesar el pedido.');
             if (typeof gtag !== 'undefined') gtag('event', 'begin_checkout', { value: r.total, currency: 'ARS', payment_type: st.pago });
-            if (st.pago === 'mp') { $('ckBtnTxt').textContent = 'Abriendo Mercado Pago…'; window.location.href = r.init_point; return; }
+            if (st.pago === 'mp') { ls.set('sanou_wa_mp', JSON.stringify({ msg: mensajeWa('', datos, r.total).trim(), t: Date.now() })); $('ckBtnTxt').textContent = 'Abriendo Mercado Pago…'; window.location.href = r.init_point; return; }
             gracias(r, datos);
         } catch (err) {
             const m = String(err && err.message || '');
@@ -381,13 +381,34 @@
         $('ckGrNum').textContent = num;
         $('ckGrDet').innerHTML = `<span>Pedido <b>${esc(num)}</b></span><span>Productos: <b>${esc(det)}</b></span><span>Entrega: <b>${esc(entrega)}</b></span><span>Total a transferir: <b class="ck-gr-total">${fmt(r.total)}</b></span>`;
         $('ckImporte').textContent = fmt(r.total);
-        const msg = `Hola San Ou! Hice el pedido ${num} en la web y pagué con transferencia. Te mando el comprobante.\n\n🛠 ${det}\n🚚 ${entrega}\n💰 Total: ${fmt(r.total)}\n👤 ${d.nombre}`;
-        $('ckGrWa').href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+        const msg = mensajeWa(`Hola San Ou! Hice el pedido ${num} en la web y pagué con transferencia. Te mando el comprobante.`, d, r.total);
+        $('ckGrWa').href = linkWa(msg);
         try { localStorage.removeItem(CART_KEY); } catch (e) {}
         // Guardado 3 días: si el celu recarga la página al volver de la app del banco, el cliente
         // vuelve a ver sus datos y puede subir el comprobante igual (21/12/2026).
         ls.set(PED_KEY, JSON.stringify({ pedido: r.pedido, ut: r.ut, num, det: $('ckGrDet').innerHTML, importe: fmt(r.total), wa: $('ckGrWa').href, t: Date.now() }));
         mostrarGracias();
+    }
+    // ── Mensaje de WhatsApp del pedido (pedido de Nicolás 28/12/2026) ──
+    // Se abre con api.whatsapp.com y no con wa.me: el atajo wa.me reescribe el texto al redirigir y cambia
+    // cada emoji por «�» (verificado: %F0%9F%9A%9A → %EF%BF%BD). Los datos van uno por renglón y los vacíos no se muestran.
+    function linkWa(msg) { return `https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(msg)}`; }
+    function provinciaDe(d) {
+        if (d.zona === 'capital') return 'Ciudad de Buenos Aires (CABA)';
+        if (/^gba/.test(d.zona || '')) return 'Buenos Aires';
+        const l = String(d.lugar || '').trim();
+        return d.zona === 'interior' && l ? (l.includes(', ') ? l.slice(l.lastIndexOf(', ') + 2) : l) : '';
+    }
+    function mensajeWa(saludo, d, total) {
+        const prods = cart.map(i => `• ${i.qty} x ${i.name}`).join('\n');
+        const envio = d.zona === 'retiro' ? 'Retiro en el depósito (Marcelo Gamboa 6306, Versalles)'
+            : (ZONAS[d.zona] ? 'Envío a ' + ZONAS[d.zona].n : 'Envío al interior por Vía Cargo (costo a coordinar)');
+        const L = [];
+        const dato = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) L.push(`${k}: ${v}`); };
+        dato('Nombre', d.nombre); dato('DNI', d.dni); dato('Teléfono', d.telefono); dato('Email', d.email);
+        if (d.zona !== 'retiro') { dato('Dirección', d.direccion); dato('Código postal', d.cp); dato('Localidad', d.localidad); dato('Provincia', provinciaDe(d)); }
+        return `${saludo}\n\n🛒 *Productos*\n${prods}\n\n🚚 ${envio}\n💰 Total: ${fmt(total)}`
+            + (L.length ? `\n\n📦 *${d.zona === 'retiro' ? 'Datos de contacto' : 'Datos para el envío'}*\n${L.join('\n')}` : '');
     }
     const PED_KEY = 'sanou_pedido_transf';
     function mostrarGracias() {

@@ -62,7 +62,10 @@
     (function () {
         // Misma implementación del Apps Script que usa la web (script.js → CLIENTES_URL).
         const CRM_URL = 'https://script.google.com/macros/s/AKfycbxMW0TTu37oiDySEaGgF--ZLXoz3JNEWhoHvzGViQ4vVQMJGX5AeIi-9C4IcY1Uc1P2/exec';
-        const WA = 'https://wa.me/5491131751517?text=';
+        // api.whatsapp.com y no wa.me: el atajo wa.me cambia los emojis por «�» al redirigir (28/12/2026).
+        const WA = 'https://api.whatsapp.com/send?phone=5491131751517&text=';
+        // Detalle del pedido que armó el checkout antes de ir a Mercado Pago (productos, entrega y datos para el envío).
+        const detalleWa = (() => { try { const x = JSON.parse(localStorage.getItem('sanou_wa_mp') || 'null'); return x && x.msg && Date.now() - x.t < 3 * 864e5 ? '\n\n' + x.msg : ''; } catch (e) { return ''; } })();
         const q = new URLSearchParams(location.search);
         const paymentId = (q.get('payment_id') || q.get('collection_id') || '').replace(/\D/g, '');
         const statusUrl = (q.get('status') || q.get('collection_status') || '').toLowerCase();
@@ -105,14 +108,14 @@
             pintar('ok', 'fa-check', '¡Pago aprobado!',
                 'Gracias' + (r.nombre ? ', <strong>' + esc(r.nombre.split(' ')[0]) + '</strong>' : '') + '. Ya registramos tu pedido y te escribimos por WhatsApp para coordinar la <strong>entrega o el retiro</strong>.',
                 ['<span>Operación Mercado Pago: <b>#' + esc(paymentId) + '</b></span>', '<span>Importe: <b>' + fmt(r.monto) + '</b></span>'],
-                [btnWa('Hola San Ou! Acabo de pagar el pedido #' + paymentId + ' por la web.'), btnHome]);
+                [btnWa('Hola San Ou! Acabo de pagar con Mercado Pago (operación #' + paymentId + ') el pedido que hice en la web.' + detalleWa), btnHome]);
         }
         function pendiente(r) {
             try { localStorage.removeItem('sanou_cart'); } catch (e) {}
             pintar('wait', 'fa-clock', 'Pago pendiente',
                 'Mercado Pago está procesando tu pago (puede demorar unos minutos, o hasta 2 días hábiles si pagás en efectivo). <strong>Te avisamos por WhatsApp apenas se acredite.</strong>',
                 ['<span>Operación Mercado Pago: <b>#' + esc(paymentId) + '</b></span>', r && r.monto ? '<span>Importe: <b>' + fmt(r.monto) + '</b></span>' : ''],
-                [btnWa('Hola San Ou! Mi pago #' + paymentId + ' quedó pendiente, ¿me confirman cuando se acredite?'), btnHome]);
+                [btnWa('Hola San Ou! Mi pago de Mercado Pago #' + paymentId + ' quedó pendiente, ¿me confirman cuando se acredite?' + detalleWa), btnHome]);
         }
         function rechazado(detalle) {
             const motivos = { cc_rejected_insufficient_amount: 'la tarjeta no tiene fondos suficientes', cc_rejected_bad_filled_security_code: 'el código de seguridad es incorrecto',

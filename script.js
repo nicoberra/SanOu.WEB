@@ -1230,7 +1230,7 @@ function openModal(id) {
                     <button class="btn-quick-buy mf-rapida btn-comprar-ahora" onclick="quickBuy(${p.id})" >
                         <i class="fas fa-bolt" aria-hidden="true"></i> ${p.inStock === false ? 'Reservar ahora' : 'Comprar ahora'}
                     </button>
-                    <a class="btn-wa-ficha" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola San Ou! Me interesa: ' + p.name)}" target="_blank" rel="noopener" onclick="sanouTrack('whatsapp', ${JSON.stringify(p.name).replace(/"/g, '&quot;')})">
+                    <a class="btn-wa-ficha" href="https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent('Hola San Ou! Me interesa: ' + p.name)}" target="_blank" rel="noopener" onclick="sanouTrack('whatsapp', ${JSON.stringify(p.name).replace(/"/g, '&quot;')})">
                         <i class="fab fa-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
                     </a>
                 </div>
@@ -1883,7 +1883,7 @@ function checkoutWhatsApp() {
     _compraHecha = true;   // consulta enviada → no es carrito abandonado
     sanouTrack('compra', cart.map(i => `${i.qty}x ${i.name}`).join(', '), { monto: total });
 
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`, '_blank');
 
     // ya envió la consulta → vaciamos el carrito
     clearCart();
@@ -1933,7 +1933,7 @@ function _doQuickBuy(id) {
     msg += `  Precio de referencia: ${fmt(p.price)}\n\n`;
     msg += '¿Pueden confirmar disponibilidad, stock y formas de pago? ¡Muchas gracias!';
 
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`, '_blank');
 
     // Página de gracias (conversión Google Ads / Analytics)
     setTimeout(() => { window.location.href = 'gracias.html'; }, 500);
@@ -2252,7 +2252,7 @@ function enviarMayorista() {
     if (msg)       texto += `\n💬 *Mensaje:*\n${msg}\n`;
     texto += `\n¡Quiero más información sobre precios mayoristas y cómo ser revendedor de San Ou!`;
 
-    window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(texto), '_blank');
+    window.open('https://api.whatsapp.com/send?phone=' + WHATSAPP_NUMBER + '&text=' + encodeURIComponent(texto), '_blank');
 }
 
 // ─── CATÁLOGO PDF ────────────────────────────────────────────────
@@ -2500,7 +2500,7 @@ function sendWaMessage() {
     }
     const prefix = 'Hola San Ou!! quisiera hacer una consulta.\n\n';
     const text = encodeURIComponent(msg ? prefix + msg : prefix);
-    window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + text, '_blank');
+    window.open('https://api.whatsapp.com/send?phone=' + WHATSAPP_NUMBER + '&text=' + text, '_blank');
     input.value = '';
 }
 

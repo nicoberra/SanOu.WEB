@@ -45,14 +45,22 @@ async function huella(txt) {
     return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Id de este dispositivo (al azar, no identifica a nadie): con él el servidor mantiene UNA sesión por
+// celu/compu y la renueva sola. Es el mismo que usa el panel (mismo dominio).
+function idDispositivo() {
+    try {
+        let d = localStorage.getItem('sanou_dev') || '';
+        if (!/^d_[0-9a-z]{16,40}$/.test(d)) { d = 'd_' + [...crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join(''); localStorage.setItem('sanou_dev', d); }
+        return d;
+    } catch (e) { return ''; }
+}
+
 function accesoVigente() {
     try {
         // Vale la sesión del cotizador O la del panel (mismo dominio, misma clave):
         // así, si ya entraste al panel, el cotizador se abre sin pedir clave de nuevo.
-        const c = parseInt(localStorage.getItem('sanou_cotiz_ok')  || '0', 10);
-        const p = parseInt(localStorage.getItem('sanou_panel_ok') || '0', 10);
-        // Además de la sesión, requiere tener guardada la clave (hash) para autorizar el backend.
-        return (c > Date.now() || p > Date.now()) && String(localStorage.getItem('sanou_auth') || '').startsWith('ses_');
+        // El que decide si la sesión sigue vigente es el servidor (90 días desde el último uso).
+        return String(localStorage.getItem('sanou_auth') || '').startsWith('ses_');
     } catch (e) { return false; }
 }
 
@@ -84,7 +92,7 @@ async function probarClave() {
     try {
         const h = await huella(val);
         let r = null;
-        try { r = await cotizApi({ action: 'panel_login', h: h }); } catch (e) {}
+        try { r = await cotizApi({ action: 'panel_login', h: h, dev: idDispositivo() }); } catch (e) {}
         if (r && r.ok && r.token) {
             // Se guarda solo el token de sesión (se anula al salir), nunca la huella de la clave.
             try { localStorage.setItem('sanou_auth', r.token); } catch (e) {}

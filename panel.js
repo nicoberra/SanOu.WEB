@@ -11,7 +11,7 @@ const CRM_URL = 'https://script.google.com/macros/s/AKfycbxMW0TTu37oiDySEaGgF--Z
 // mandamos al servidor para que diga si es correcto (así no se puede adivinar desde el código).
 const PBKDF2_VUELTAS = 250000;
 const PBKDF2_SAL = 'sanou::cotizador::v2';
-const DIAS_RECORDAR = 30;
+const DIAS_RECORDAR = 90;
 
 async function huella(txt) {
     const enc = new TextEncoder();
@@ -21,10 +21,19 @@ async function huella(txt) {
         clave, 256);
     return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
+// Id de este dispositivo (al azar, no identifica a nadie): con él el servidor mantiene UNA sesión por
+// celu/compu, la renueva sola con el uso y no la pisa cuando entra otro dispositivo o un robot.
+function idDispositivo() {
+    try {
+        let d = localStorage.getItem('sanou_dev') || '';
+        if (!/^d_[0-9a-z]{16,40}$/.test(d)) { d = 'd_' + [...crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join(''); localStorage.setItem('sanou_dev', d); }
+        return d;
+    } catch (e) { return ''; }
+}
 function accesoVigente() {
-    // Requiere sesión vigente Y tener guardada la clave (hash) para autorizar las llamadas al
-    // backend. Si falta el hash (sesión vieja de antes de este cambio), pide la clave de nuevo.
-    try { return parseInt(localStorage.getItem('sanou_panel_ok') || '0', 10) > Date.now() && !!localStorage.getItem('sanou_auth'); }
+    // Solo hace falta el token de sesión: el que decide si sigue vigente es el servidor
+    // (90 días desde el último uso). Si venció, se pide la clave en el momento (ver reingresar()).
+    try { return String(localStorage.getItem('sanou_auth') || '').startsWith('ses_'); }
     catch (e) { return false; }
 }
 function desbloquear() {
@@ -92,7 +101,7 @@ async function probarClave() {
     try {
         const h = await huella(input.value);
         let r = null;
-        try { r = await crm({ action: 'panel_login', h: h }); } catch (e) {}
+        try { r = await crm({ action: 'panel_login', h: h, dev: idDispositivo() }); } catch (e) {}
         if (r && r.ok) {
             entro = true;
             try { localStorage.setItem('sanou_auth', r.token || h); } catch (e) {}   // token de sesión (se anula al salir); el hash solo si el backend es viejo
@@ -120,7 +129,7 @@ function cidDe(t){ let a = 5381, b = 52711; for (const ch of String(t)) { const 
 function cidNuevo(){ return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
 
 // ─── CONEXIÓN AL BACKEND (JSONP, con anti-caché) ────────────────
-function crm(params) {
+function crmRaw(params) {
     return new Promise((resolve, reject) => {
         const cb = 'crmcb_' + Date.now() + Math.floor(Math.random() * 1e6);
         let _auth = ''; try { _auth = localStorage.getItem('sanou_auth') || ''; } catch (e) {}
@@ -135,24 +144,71 @@ function crm(params) {
     });
 }
 
-// Escrituras: si el backend responde ok:false (sesión vencida, límite, fila no encontrada) o
-// no confirma el cambio, se trata como error. Así nunca se muestra "guardado" cuando no se guardó.
-// La clave guardada en este dispositivo ya no vale (cambió la clave del CRM o venció):
-// en vez de fallar en cada cambio, se borra la sesión y vuelve a pedir la clave (una sola vez).
-let _sesionVencida = false;
-function sesionVencida() {
-    if (_sesionVencida) return; _sesionVencida = true;
-    try { localStorage.removeItem('sanou_panel_ok'); localStorage.removeItem('sanou_auth'); } catch (e) {}
-    alert('La sesión de esta compu ya no es válida (seguramente cambió la clave del CRM). Entrá de nuevo con la clave y volvé a hacer el cambio.');
-    location.reload();
+// Si el servidor dice "No autorizado" (sesión cerrada con Salir en otro lado, clave cambiada o 90 días
+// sin uso), NO se recarga la página ni se pierde lo que estabas cargando: se pide la clave ahí mismo,
+// encima del formulario, y se reintenta la MISMA operación una sola vez. Las altas llevan un id estable
+// (cid), así que un reintento nunca duplica el pedido. Si cancelás, la operación falla con un mensaje
+// claro y el botón vuelve a la normalidad (no queda en "Guardando...").
+let _reingreso = null;
+function reingresar() {
+    if (_reingreso) return _reingreso;                 // varias llamadas a la vez esperan el mismo ingreso
+    _reingreso = new Promise(resolve => {
+        const cap = document.createElement('div');
+        cap.className = 'reing-capa'; cap.setAttribute('role', 'dialog'); cap.setAttribute('aria-modal', 'true'); cap.setAttribute('aria-labelledby', 'reingTit');
+        cap.innerHTML = `<form class="reing-caja" autocomplete="off">
+            <h3 id="reingTit">Volvé a ingresar la clave</h3>
+            <p>Se cerró la sesión de este dispositivo. Lo que estabas cargando sigue acá: ingresá la clave y se guarda.</p>
+            <input type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" aria-label="Clave del panel" placeholder="Clave" required>
+            <p class="reing-err" aria-live="polite"></p>
+            <div class="reing-bot"><button type="button" class="reing-no">Cancelar</button><button type="submit" class="reing-si">Entrar y guardar</button></div>
+        </form>`;
+        document.body.appendChild(cap);
+        const f = cap.querySelector('form'), inp = f.querySelector('input'), err = f.querySelector('.reing-err'), si = f.querySelector('.reing-si');
+        const fin = ok => { cap.remove(); _reingreso = null; resolve(ok); };
+        setTimeout(() => inp.focus(), 50);
+        cap.querySelector('.reing-no').onclick = () => fin(false);
+        f.onsubmit = async ev => {
+            ev.preventDefault();
+            if (!inp.value.trim() || si.disabled) return;
+            si.disabled = true; si.textContent = 'Verificando…'; err.textContent = '';
+            let r = null;
+            try { r = await crmRaw({ action: 'panel_login', h: await huella(inp.value), dev: idDispositivo() }); } catch (e) {}
+            if (r && r.ok && r.token) { try { localStorage.setItem('sanou_auth', r.token); } catch (e) {} fin(true); return; }
+            err.textContent = !r ? 'No se pudo verificar la clave (revisá la conexión).' : (r.error || 'Clave incorrecta.');
+            inp.value = ''; inp.focus(); si.disabled = false; si.textContent = 'Entrar y guardar';
+        };
+    });
+    return _reingreso;
 }
+// Cualquier llamada al CRM que vuelva "No autorizado" pide la clave en el momento y se reintenta.
+async function crm(params) {
+    let r = await crmRaw(params);
+    if (r && r.error === 'No autorizado' && params.action !== 'panel_login' && params.action !== 'panel_logout') {
+        if (!(await reingresar())) throw new Error('No se guardó: hace falta ingresar la clave del CRM.');
+        r = await crmRaw(params);
+    }
+    return r;
+}
+// Escrituras: si el backend responde ok:false (límite, fila no encontrada) o no confirma el cambio,
+// se trata como error. Así nunca se muestra "guardado" cuando no se guardó.
 async function crmW(params) {
     const r = await crm(params);
-    if (r && r.error === 'No autorizado') { sesionVencida(); return new Promise(() => {}); }   // la página se recarga: sin cartel de error extra
+    if (r && r.error === 'No autorizado') throw new Error('No se guardó: la clave no fue aceptada.');
     if (!r || r.ok !== true) throw new Error((r && r.error) || 'Sin respuesta del servidor');
     if (r.updated === false || r.deleted === false || r.saved === false || r.guardado === false || r.borrada === false || r.ordenado === false)
         throw new Error('El servidor no encontró el registro');
     return r;
+}
+// Subidas por POST (fotos, recortes): mismo reingreso si la sesión se cerró.
+async function crmPost(campos) {
+    const ir = async () => {
+        let auth = ''; try { auth = localStorage.getItem('sanou_auth') || ''; } catch (e) {}
+        const res = await fetch(CRM_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...campos, auth }).toString() });
+        return res.json().catch(() => null);
+    };
+    let j = await ir();
+    if (j && j.error === 'No autorizado') { if (!(await reingresar())) throw new Error('hace falta ingresar la clave del CRM'); j = await ir(); }
+    return j;
 }
 
 // ─── ESTADOS DE LA INTERFAZ (cargando / vacío / error) ──────────
@@ -1616,7 +1672,7 @@ function pintarProductos(lista, q) {
         return `
         <div class="prod-card prod-plegable${abierto ? ' abierto' : ''}${p.stock ? '' : ' prod-card-sinstock'}" id="prod-${i}">
             <button type="button" class="prod-head" aria-expanded="${abierto}" onclick="toggleProd(${i})">
-                <span class="prod-head-foto">${cp ? imgTag(cp, 'prod-head-img') : '<i class="fas fa-box"></i>'}</span>
+                <span class="prod-head-foto${cp && getImgsPanel(cp).length ? ' con-zoom' : ''}" onclick="verFotosProd(event,${i})"${cp && getImgsPanel(cp).length ? ` role="button" tabindex="0" aria-label="Ver la foto en grande" onkeydown="if(event.key==='Enter'||event.key===' ')verFotosProd(event,${i})"` : ''}>${cp ? imgTag(cp, 'prod-head-img') : '<i class="fas fa-box"></i>'}</span>
                 <span class="prod-head-txt">
                     <span class="prod-nombre">${esc(p.nombre)}</span>
                     <span class="prod-tags">
@@ -1711,10 +1767,7 @@ async function subirRecorte(input, archivo){
     try {
         let dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
         if (file.size > 4 * 1024 * 1024) dataUrl = await achicarPng(dataUrl, 1800);
-        let auth = ''; try { auth = localStorage.getItem('sanou_auth') || ''; } catch (e) {}
-        const params = new URLSearchParams({ action: 'recorte_subir', tab: 'Clientes', folder: input.dataset.folder, data: dataUrl.replace(/^data:[^,]*,/, ''), auth });
-        const r = await fetch(CRM_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
-        const j = await r.json().catch(() => null);
+        const j = await crmPost({ action: 'recorte_subir', tab: 'Clientes', folder: input.dataset.folder, data: dataUrl.replace(/^data:[^,]*,/, '') });
         if (!j || !j.ok) throw new Error((j && j.error) || 'Sin respuesta del servidor');
         const badge = document.getElementById(input.dataset.rec); if (badge) { badge.className = 'prod-rec'; pintarRecBadge(badge, true); }
         span.textContent = 'Cambiar recorte PNG';
@@ -2228,10 +2281,7 @@ async function subirFoto(input){
 // Antes iba sin la clave y en modo "a ciegas": el servidor la rechazaba y el CRM decía "Subida" igual.
 async function subirUnaFoto(file){
     const dataUrl = await redimensionarImg(file, 1600, 0.85);
-    let auth = ''; try { auth = localStorage.getItem('sanou_auth') || ''; } catch (e) {}
-    const params = new URLSearchParams({ action:'foto_subir', tab:'Clientes', catFolder:_fotosProd.cf, folder:_fotosProd.fo, data: dataUrl.replace(/^data:[^,]*,/, ''), auth });
-    const res = await fetch(CRM_URL, { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: params.toString() });
-    const j = await res.json().catch(() => null);
+    const j = await crmPost({ action:'foto_subir', tab:'Clientes', catFolder:_fotosProd.cf, folder:_fotosProd.fo, data: dataUrl.replace(/^data:[^,]*,/, '') });
     if (!j || !j.ok || j.foto === false) throw new Error((j && j.error) || 'el servidor no pudo guardarla');
 }
 async function subirArchivosFotos(lista){
@@ -3744,7 +3794,7 @@ async function guardarPedido(e,id){
             pedidoDesdeCot = null;
         }
         cerrarModal(); if(seccionActual==='pedidos') filtrarPedidos();
-    } catch(err){ btn.disabled=false; btn.textContent='Guardar'; alert('No se pudo guardar. Reintentá.'); }
+    } catch(err){ btn.disabled=false; btn.textContent='Guardar'; alert(/clave/.test(String(err&&err.message)) ? err.message : 'No se pudo guardar. Reintentá.'); }
 }
 
 // ─── SEGUIMIENTOS ───────────────────────────────────────────────
@@ -4308,3 +4358,59 @@ document.addEventListener('touchcancel', function () { _g = null; _gLimpiar(); }
     nav.addEventListener('contextmenu', e => { if (arrastre || timer) e.preventDefault(); });
     nav.addEventListener('click', e => { if (bloquearClick) { e.preventDefault(); e.stopPropagation(); } }, true);
 })();
+
+
+// ─── FOTO DEL PRODUCTO EN GRANDE (pedido de Nicolás 28/12/2026) ─────────────────────
+// Tocar la miniatura abre las fotos ORIGINALES a pantalla completa sobre fondo oscuro (no despliega el
+// producto). Zoom con dos dedos (o doble toque / rueda), se pasa de una foto a otra deslizando o con las
+// flechas, y se cierra con la X, tocando afuera de la foto o con Esc. La lista queda en el mismo lugar.
+function verFotosProd(ev, i) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const p = productos[i]; const cp = p && catalogoDe(p.nombre);
+    const fotos = cp ? getImgsPanel(cp) : [];
+    if (!fotos.length) return;
+    abrirVisorFotos(fotos, p.nombre, ev && ev.currentTarget);
+}
+function abrirVisorFotos(fotos, titulo, origen) {
+    const y = window.scrollY, html = document.documentElement, ovAntes = html.style.overflow;
+    html.style.overflow = 'hidden';
+    const cap = document.createElement('div');
+    cap.className = 'lb-capa'; cap.setAttribute('role', 'dialog'); cap.setAttribute('aria-modal', 'true'); cap.setAttribute('aria-label', 'Fotos de ' + titulo);
+    cap.innerHTML = `<div class="lb-pista">${fotos.map((f, k) => `<div class="lb-slide"><img class="lb-img" src="${esc(f)}" alt="${esc(titulo)} — foto ${k + 1}" draggable="false"></div>`).join('')}</div>
+        <button type="button" class="lb-x" aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+        ${fotos.length > 1 ? `<span class="lb-num" aria-live="polite">1 / ${fotos.length}</span>
+        <button type="button" class="lb-flecha lb-ant" aria-label="Foto anterior"><i class="fas fa-chevron-left"></i></button>
+        <button type="button" class="lb-flecha lb-sig" aria-label="Foto siguiente"><i class="fas fa-chevron-right"></i></button>` : ''}`;
+    document.body.appendChild(cap);
+    const pista = cap.querySelector('.lb-pista'), num = cap.querySelector('.lb-num');
+    let actual = 0, z = { s: 1, x: 0, y: 0 }, img = () => pista.children[actual].querySelector('img');
+    const aplicar = () => { const im = img(); im.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`; cap.classList.toggle('zoom', z.s > 1.01); };
+    const resetZoom = () => { if (z.s !== 1) { z = { s: 1, x: 0, y: 0 }; aplicar(); } };
+    const limitar = () => {   // que la foto agrandada no se pueda arrastrar fuera de la pantalla
+        const im = img(), lx = Math.max(0, (im.offsetWidth * z.s - window.innerWidth) / 2), ly = Math.max(0, (im.offsetHeight * z.s - window.innerHeight) / 2);
+        z.x = Math.min(lx, Math.max(-lx, z.x)); z.y = Math.min(ly, Math.max(-ly, z.y)); };
+    const ir = k => { k = Math.max(0, Math.min(fotos.length - 1, k)); resetZoom(); pista.scrollTo({ left: k * pista.clientWidth, behavior: _sinMovimiento() ? 'auto' : 'smooth' }); };
+    pista.addEventListener('scroll', () => { const k = Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth)); if (k !== actual) { const im = img(); im.style.transform = ''; z = { s: 1, x: 0, y: 0 }; actual = k; cap.classList.remove('zoom'); if (num) num.textContent = (k + 1) + ' / ' + fotos.length; } }, { passive: true });
+    // Gestos: dos dedos = zoom; un dedo con zoom = mover; doble toque = acercar/alejar.
+    const ptrs = new Map(); let base = null, ultimoToque = 0, movio = false;
+    const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    pista.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); movio = false;
+        if (ptrs.size === 2) base = { d: dist(), s: z.s }; else if (ptrs.size === 1 && z.s > 1) base = { px: e.clientX, py: e.clientY, x: z.x, y: z.y }; });
+    pista.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; const a = ptrs.get(e.pointerId); if (Math.hypot(a.x - e.clientX, a.y - e.clientY) > 6) movio = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ptrs.size === 2 && base && base.d) { z.s = Math.min(5, Math.max(1, base.s * dist() / base.d)); if (z.s === 1) { z.x = 0; z.y = 0; } limitar(); aplicar(); e.preventDefault(); }
+        else if (ptrs.size === 1 && base && base.px != null && z.s > 1) { z.x = base.x + e.clientX - base.px; z.y = base.y + e.clientY - base.py; limitar(); aplicar(); e.preventDefault(); } });
+    const soltar = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) base = (ptrs.size === 1 && z.s > 1) ? (() => { const [a] = [...ptrs.values()]; return { px: a.x, py: a.y, x: z.x, y: z.y }; })() : null; };
+    pista.addEventListener('pointerup', e => { const ahora = Date.now();
+        if (!movio && ptrs.size === 1 && e.target.classList.contains('lb-img')) { if (ahora - ultimoToque < 320) { if (z.s > 1) resetZoom(); else { z.s = 2.5; aplicar(); } ultimoToque = 0; } else ultimoToque = ahora; }
+        soltar(e); });
+    pista.addEventListener('pointercancel', soltar);
+    pista.addEventListener('wheel', e => { if (!e.ctrlKey && Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; e.preventDefault(); z.s = Math.min(5, Math.max(1, z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); if (z.s === 1) { z.x = 0; z.y = 0; } limitar(); aplicar(); }, { passive: false });
+    const cerrar = () => { document.removeEventListener('keydown', tecla); cap.remove(); html.style.overflow = ovAntes; window.scrollTo(0, y); if (origen && origen.focus) origen.focus({ preventScroll: true }); };
+    const tecla = e => { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') ir(actual + 1); else if (e.key === 'ArrowLeft') ir(actual - 1); };
+    document.addEventListener('keydown', tecla);
+    cap.querySelector('.lb-x').onclick = cerrar;
+    if (fotos.length > 1) { cap.querySelector('.lb-ant').onclick = () => ir(actual - 1); cap.querySelector('.lb-sig').onclick = () => ir(actual + 1); }
+    // Tocar afuera de la foto (el fondo oscuro) cierra, salvo que se esté moviendo o haciendo zoom.
+    pista.addEventListener('click', e => { if (!movio && z.s <= 1.01 && e.target.classList.contains('lb-slide')) cerrar(); });
+    cap.querySelector('.lb-x').focus({ preventScroll: true });
+}
