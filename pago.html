@@ -65,7 +65,7 @@
         // api.whatsapp.com y no wa.me: el atajo wa.me cambia los emojis por «�» al redirigir (28/12/2026).
         const WA = 'https://api.whatsapp.com/send?phone=5491131751517&text=';
         // Detalle del pedido que armó el checkout antes de ir a Mercado Pago (productos, entrega y datos para el envío).
-        const detalleWa = (() => { try { const x = JSON.parse(localStorage.getItem('sanou_wa_mp') || 'null'); return x && x.msg && Date.now() - x.t < 3 * 864e5 ? '\n\n' + x.msg : ''; } catch (e) { return ''; } })();
+        const detalleWa = (() => { try { const x = JSON.parse(sessionStorage.getItem('sanou_wa_mp') || 'null'); sessionStorage.removeItem('sanou_wa_mp'); return x && x.msg && Date.now() - x.t < 3 * 864e5 ? '\n\n' + x.msg : ''; } catch (e) { return ''; } })();
         const q = new URLSearchParams(location.search);
         const paymentId = (q.get('payment_id') || q.get('collection_id') || '').replace(/\D/g, '');
         const statusUrl = (q.get('status') || q.get('collection_status') || '').toLowerCase();
@@ -100,7 +100,8 @@
         }
         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const btnHome = '<a href="index.html" class="pago-btn-home">← Volver a la tienda</a>';
-        const btnWa = (msg) => '<a href="' + WA + encodeURIComponent(msg) + '" target="_blank" class="pago-btn-wa"><i class="fab fa-whatsapp"></i> Escribinos por WhatsApp</a>';
+        // El texto (con los datos del cliente) no va en el href: Google Analytics registra la URL de los links de salida.
+        const btnWa = (msg) => '<a href="' + WA.replace('&text=', '') + '" data-wa="' + esc(WA + encodeURIComponent(msg)) + '" onclick="event.preventDefault();window.open(this.dataset.wa,\'_blank\',\'noopener\')" target="_blank" class="pago-btn-wa"><i class="fab fa-whatsapp"></i> Escribinos por WhatsApp</a>';
 
         function aprobado(r) {
             try { localStorage.removeItem('sanou_cart'); } catch (e) {}
@@ -129,7 +130,7 @@
             pintar('wait', 'fa-question', 'No pudimos verificar el pago',
                 'Si Mercado Pago te mostró el pago como aprobado, quedate tranquilo: <strong>lo tenemos registrado</strong>. Escribinos con el número de operación y lo confirmamos al toque.',
                 paymentId ? ['<span>Operación Mercado Pago: <b>#' + esc(paymentId) + '</b></span>'] : [],
-                [btnWa('Hola San Ou! Pagué por la web (operación #' + paymentId + ') y la página no pudo verificarlo.'), btnHome]);
+                [btnWa('Hola San Ou! Pagué por la web (operación #' + paymentId + ') y la página no pudo verificarlo.' + detalleWa), btnHome]);
         }
 
         if (!paymentId) {

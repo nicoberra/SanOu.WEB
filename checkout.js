@@ -356,7 +356,7 @@
             const r = await jsonp(Object.assign({ action: accion, tab: 'Clientes', items: JSON.stringify(items), cid: cid(JSON.stringify(datos) + '|' + JSON.stringify(items) + '|' + st.pago)   /* todos los datos: si corrige algo y reintenta, es otro pedido (auditoría 24/11) */ }, utm, datos));
             if (!r || !r.ok) throw new Error((r && r.error) || 'No pudimos procesar el pedido.');
             if (typeof gtag !== 'undefined') gtag('event', 'begin_checkout', { value: r.total, currency: 'ARS', payment_type: st.pago });
-            if (st.pago === 'mp') { ls.set('sanou_wa_mp', JSON.stringify({ msg: mensajeWa('', datos, r.total).trim(), t: Date.now() })); $('ckBtnTxt').textContent = 'Abriendo Mercado Pago…'; window.location.href = r.init_point; return; }
+            if (st.pago === 'mp') { try { sessionStorage.setItem('sanou_wa_mp', JSON.stringify({ msg: mensajeWa('', datos, r.total).trim(), t: Date.now() })); } catch (e) {} $('ckBtnTxt').textContent = 'Abriendo Mercado Pago…'; window.location.href = r.init_point; return; }
             gracias(r, datos);
         } catch (err) {
             const m = String(err && err.message || '');
@@ -382,16 +382,24 @@
         $('ckGrDet').innerHTML = `<span>Pedido <b>${esc(num)}</b></span><span>Productos: <b>${esc(det)}</b></span><span>Entrega: <b>${esc(entrega)}</b></span><span>Total a transferir: <b class="ck-gr-total">${fmt(r.total)}</b></span>`;
         $('ckImporte').textContent = fmt(r.total);
         const msg = mensajeWa(`Hola San Ou! Hice el pedido ${num} en la web y pagué con transferencia. Te mando el comprobante.`, d, r.total);
-        $('ckGrWa').href = linkWa(msg);
+        ponerBotonWa(linkWa(msg));
         try { localStorage.removeItem(CART_KEY); } catch (e) {}
         // Guardado 3 días: si el celu recarga la página al volver de la app del banco, el cliente
         // vuelve a ver sus datos y puede subir el comprobante igual (21/12/2026).
-        ls.set(PED_KEY, JSON.stringify({ pedido: r.pedido, ut: r.ut, num, det: $('ckGrDet').innerHTML, importe: fmt(r.total), wa: $('ckGrWa').href, t: Date.now() }));
+        ls.set(PED_KEY, JSON.stringify({ pedido: r.pedido, ut: r.ut, num, det: $('ckGrDet').innerHTML, importe: fmt(r.total), wa: waUrl, t: Date.now() }));
         mostrarGracias();
     }
     // ── Mensaje de WhatsApp del pedido (pedido de Nicolás 28/12/2026) ──
     // Se abre con api.whatsapp.com y no con wa.me: el atajo wa.me reescribe el texto al redirigir y cambia
     // cada emoji por «�» (verificado: %F0%9F%9A%9A → %EF%BF%BD). Los datos van uno por renglón y los vacíos no se muestran.
+    // El link completo (con los datos del cliente) no va en el href: Google Analytics registra la URL de los
+    // links de salida. Se abre al tocar; el href solo lleva el número, por si el navegador no corre JS.
+    let waUrl = '';
+    function ponerBotonWa(url) {
+        waUrl = url || ''; const a = $('ckGrWa');
+        a.href = `https://api.whatsapp.com/send?phone=${WHATSAPP}`;
+        a.onclick = e => { if (!waUrl) return; e.preventDefault(); window.open(waUrl, '_blank', 'noopener'); };
+    }
     function linkWa(msg) { return `https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(msg)}`; }
     function provinciaDe(d) {
         if (d.zona === 'capital') return 'Ciudad de Buenos Aires (CABA)';
@@ -493,7 +501,7 @@
             let ped = null; try { ped = JSON.parse(ls.get(PED_KEY) || 'null'); } catch (e) {}
             if (ped && ped.pedido && ped.ut && Date.now() - (ped.t || 0) < 3 * 864e5) {
                 st.pedido = ped.pedido; st.ut = ped.ut;
-                $('ckGrNum').textContent = ped.num; $('ckGrDet').innerHTML = ped.det; $('ckImporte').textContent = ped.importe; $('ckGrWa').href = ped.wa;
+                $('ckGrNum').textContent = ped.num; $('ckGrDet').innerHTML = ped.det; $('ckImporte').textContent = ped.importe; ponerBotonWa(ped.wa);
                 activarCopiar(); mostrarGracias(); return;
             }
             $('ckVacio').hidden = false; return;

@@ -33,9 +33,12 @@ function idDispositivo() {
 function accesoVigente() {
     // Solo hace falta el token de sesión: el que decide si sigue vigente es el servidor
     // (90 días desde el último uso). Si venció, se pide la clave en el momento (ver reingresar()).
-    try { return String(localStorage.getItem('sanou_auth') || '').startsWith('ses_'); }
+    // Además hay un vencimiento local (90 días desde el último uso con respuesta autorizada), para no
+    // mostrar datos guardados en un dispositivo que hace meses que no se usa.
+    try { return String(localStorage.getItem('sanou_auth') || '').startsWith('ses_') && Number(localStorage.getItem('sanou_panel_ok') || 0) > Date.now(); }
     catch (e) { return false; }
 }
+function renovarVencimientoLocal() { try { localStorage.setItem('sanou_panel_ok', String(Date.now() + DIAS_RECORDAR * 864e5)); } catch (e) {} }
 function desbloquear() {
     try { localStorage.setItem('sanou_panel_ok', String(Date.now() + DIAS_RECORDAR * 864e5)); } catch (e) {}
     document.body.classList.remove('bloqueado');
@@ -187,6 +190,7 @@ async function crm(params) {
         if (!(await reingresar())) throw new Error('No se guardó: hace falta ingresar la clave del CRM.');
         r = await crmRaw(params);
     }
+    if (r && r.error !== 'No autorizado' && params.action !== 'panel_logout') renovarVencimientoLocal();
     return r;
 }
 // Escrituras: si el backend responde ok:false (límite, fila no encontrada) o no confirma el cambio,
