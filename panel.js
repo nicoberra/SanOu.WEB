@@ -159,6 +159,9 @@ function crmRaw(params) {
 // claro y el botón vuelve a la normalidad (no queda en "Guardando...").
 let _reingreso = null;
 function reingresar() {
+    // El servidor dijo "No autorizado": el acceso local vence ya, en todos los caminos (crm y crmPost).
+    // Solo vuelve a valer si el reingreso sale bien. Lo que se estaba cargando queda en pantalla.
+    try { localStorage.removeItem('sanou_panel_ok'); } catch (e) {}
     if (_reingreso) return _reingreso;                 // varias llamadas a la vez esperan el mismo ingreso
     _reingreso = new Promise(resolve => {
         const cap = document.createElement('div');
@@ -181,7 +184,7 @@ function reingresar() {
             si.disabled = true; si.textContent = 'Verificando…'; err.textContent = '';
             let r = null;
             try { r = await crmRaw({ action: 'panel_login', h: await huella(inp.value), dev: idDispositivo() }); } catch (e) {}
-            if (r && r.ok && r.token) { try { localStorage.setItem('sanou_auth', r.token); } catch (e) {} fin(true); return; }
+            if (r && r.ok && r.token) { try { localStorage.setItem('sanou_auth', r.token); } catch (e) {} renovarVencimientoLocal(); fin(true); return; }
             err.textContent = !r ? 'No se pudo verificar la clave (revisá la conexión).' : (r.error || 'Clave incorrecta.');
             inp.value = ''; inp.focus(); si.disabled = false; si.textContent = 'Entrar y guardar';
         };
@@ -194,7 +197,7 @@ const ACCIONES_PUBLICAS = new Set(['panel_login','panel_logout','version','login
 async function crm(params) {
     let r = await crmRaw(params);
     if (r && r.error === 'No autorizado' && params.action !== 'panel_login' && params.action !== 'panel_logout') {
-        if (!(await reingresar())) { try { localStorage.removeItem('sanou_panel_ok'); } catch (e) {} throw new Error('No se guardó: hace falta ingresar la clave del CRM.'); }
+        if (!(await reingresar())) { throw new Error('No se guardó: hace falta ingresar la clave del CRM.'); }
         r = await crmRaw(params);
     }
     if (r && r.ok === true && !ACCIONES_PUBLICAS.has(params.action) && !(params.action === 'add' && (params.tab === 'Clientes' || params.tab === 'Cotizaciones'))) renovarVencimientoLocal();
