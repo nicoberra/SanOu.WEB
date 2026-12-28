@@ -39,7 +39,8 @@ function accesoVigente() {
     catch (e) { return false; }
 }
 function borrarDatosLocales() {
-    try { Object.keys(localStorage).forEach(k => { if (k.indexOf('sanou_c_') === 0 || k.indexOf('sanou_t_') === 0 || k === 'sanou_auth') localStorage.removeItem(k); }); } catch (e) {}
+    try { Object.keys(localStorage).forEach(k => { if (k.indexOf('sanou_c_') === 0 || k.indexOf('sanou_t_') === 0 || k === 'sanou_auth' || k === 'sanou_presupuesto') localStorage.removeItem(k); }); } catch (e) {}
+    try { if ('caches' in window) caches.delete('sanou-push'); } catch (e) {}
 }
 function renovarVencimientoLocal() { try { localStorage.setItem('sanou_panel_ok', String(Date.now() + DIAS_RECORDAR * 864e5)); } catch (e) {} }
 function desbloquear() {
@@ -187,14 +188,16 @@ function reingresar() {
     });
     return _reingreso;
 }
+// Acciones que el backend responde SIN sesión (accionPermitida en el Apps Script): no prueban que la sesión siga vigente.
+const ACCIONES_PUBLICAS = new Set(['panel_login','panel_logout','version','login','registrar','evento_add','mayorista_list','mp_preferencia','mp_estado','mp_webhook','catalogo','pedido_transferencia','subir_comprobante','lead_add','mis_pedidos','conocio_check','push_ultimos']);
 // Cualquier llamada al CRM que vuelva "No autorizado" pide la clave en el momento y se reintenta.
 async function crm(params) {
     let r = await crmRaw(params);
     if (r && r.error === 'No autorizado' && params.action !== 'panel_login' && params.action !== 'panel_logout') {
-        if (!(await reingresar())) throw new Error('No se guardó: hace falta ingresar la clave del CRM.');
+        if (!(await reingresar())) { try { localStorage.removeItem('sanou_panel_ok'); } catch (e) {} throw new Error('No se guardó: hace falta ingresar la clave del CRM.'); }
         r = await crmRaw(params);
     }
-    if (r && r.ok === true && params.action !== 'panel_login' && params.action !== 'panel_logout') renovarVencimientoLocal();
+    if (r && r.ok === true && !ACCIONES_PUBLICAS.has(params.action) && !(params.action === 'add' && (params.tab === 'Clientes' || params.tab === 'Cotizaciones'))) renovarVencimientoLocal();
     return r;
 }
 // Escrituras: si el backend responde ok:false (límite, fila no encontrada) o no confirma el cambio,
