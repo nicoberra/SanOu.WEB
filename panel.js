@@ -38,6 +38,9 @@ function accesoVigente() {
     try { return String(localStorage.getItem('sanou_auth') || '').startsWith('ses_') && Number(localStorage.getItem('sanou_panel_ok') || 0) > Date.now(); }
     catch (e) { return false; }
 }
+function borrarDatosLocales() {
+    try { Object.keys(localStorage).forEach(k => { if (k.indexOf('sanou_c_') === 0 || k.indexOf('sanou_t_') === 0 || k === 'sanou_auth') localStorage.removeItem(k); }); } catch (e) {}
+}
 function renovarVencimientoLocal() { try { localStorage.setItem('sanou_panel_ok', String(Date.now() + DIAS_RECORDAR * 864e5)); } catch (e) {} }
 function desbloquear() {
     try { localStorage.setItem('sanou_panel_ok', String(Date.now() + DIAS_RECORDAR * 864e5)); } catch (e) {}
@@ -48,6 +51,7 @@ async function cerrarSesionPanel() {
     await bajaAvisos();   // revoca el permiso de avisos de este dispositivo (antes de borrar la clave)
     try { const tok = localStorage.getItem('sanou_auth') || ''; if (tok.startsWith('ses_')) await crm({ action: 'panel_logout', tok }); } catch (e) {}   // anula la sesión en el servidor
     try { localStorage.removeItem('sanou_panel_ok'); localStorage.removeItem('sanou_auth'); } catch (e) {}
+    borrarDatosLocales();   // también los datos del CRM guardados en este dispositivo
     try { if ('caches' in window) await caches.delete('sanou-push'); } catch (e) {}
     location.reload();
 }
@@ -190,7 +194,7 @@ async function crm(params) {
         if (!(await reingresar())) throw new Error('No se guardó: hace falta ingresar la clave del CRM.');
         r = await crmRaw(params);
     }
-    if (r && r.error !== 'No autorizado' && params.action !== 'panel_logout') renovarVencimientoLocal();
+    if (r && r.ok === true && params.action !== 'panel_login' && params.action !== 'panel_logout') renovarVencimientoLocal();
     return r;
 }
 // Escrituras: si el backend responde ok:false (límite, fila no encontrada) o no confirma el cambio,
@@ -3951,8 +3955,10 @@ function confirmar(mensaje, textoBtn){
 
 // ─── ARRANQUE ───────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-    hidratarCache();   // datos guardados = apertura instantánea
-    if (accesoVigente()) {
+    const vigente = accesoVigente();
+    if (vigente) hidratarCache();   // datos guardados = apertura instantánea (solo con acceso vigente)
+    else borrarDatosLocales();      // vencido o sin sesión: no quedan datos del CRM en el dispositivo
+    if (vigente) {
         document.body.classList.remove('bloqueado');
         if (location.hash === '#pedidos-web') { pedTab = 'web'; navegar('pedidos'); } else if (location.hash === '#leads') navegar('leads'); else navegar('panel');
         pintarAvisoLeads();
