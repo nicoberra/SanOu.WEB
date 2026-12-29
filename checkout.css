@@ -323,8 +323,9 @@ body { font-size: 14px; }
 /* Celular: zona de toque de 44 px */
 @media (max-width: 900px), (pointer: coarse) {
     .ck-logo { min-height: 44px; display: inline-flex; align-items: center; }
-    .ck-migas a, .pie-legal a { position: relative; }
-    .ck-migas a::after, .pie-legal a::after {
+    .pie-legal a { display: inline-flex; align-items: center; min-height: 44px; }
+    .ck-migas a { position: relative; }
+    .ck-migas a::after {
         content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%);
     }
 }
