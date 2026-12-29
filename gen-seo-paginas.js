@@ -214,8 +214,8 @@ function head(opts) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="/styles.css?v=20261218b">
-    <link rel="stylesheet" href="/seo-paginas.css?v=20261119a">
+    <link rel="stylesheet" href="/styles.css?v=20261229a">
+    <link rel="stylesheet" href="/seo-paginas.css?v=20261229a">
     ${opts.jsonld.map(j => `<script type="application/ld+json"${j['@type'] === 'Product' ? ' id="ld-product"' : ''}>\n${JSON.stringify(j, null, 2).replace(/</g, '\\u003c')}\n</script>`).join('\n    ')}
 </head>`;
 }

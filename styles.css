@@ -5860,3 +5860,31 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
 }
 .gracias-grupo i { margin-right: 6px; }
 @media (prefers-reduced-motion: reduce) { .grupo-wa-card { transition: none; } }
+
+/* ── Celular: todo lo que se toca mide al menos 44 px (pulgar) ──
+   Los íconos y botones crecen a 44; los links de texto amplían su zona de toque
+   con un ::after invisible, así no cambia cómo se ven. */
+@media (max-width: 900px), (pointer: coarse) {
+    .fav-icon-btn, .pp-close, .modal-close, .compare-close, .cart-close,
+    .orders-header button, .fav-header button, .cuenta-panel-header button,
+    .fav-btn, .cuenta-btn, .menu-toggle, .cart-btn, .footer-social-icons a, .ios-notif-close {
+        min-width: 44px; min-height: 44px;
+        display: inline-flex; align-items: center; justify-content: center;
+    }
+    .header-search-input, .header-search-btn, .btn-vaciar, .ecb-input, .ecb-btn,
+    .cart-empty-btn, .compare-open-btn, .wa-canal-btn, .btn-mapa, .btn-enviar-mail, .fn-input, .fn-btn {
+        min-height: 44px;
+    }
+    .footer-nav a, .footer-cats a, .contact-list a, .footer-legal-links a { display: inline-flex; align-items: center; min-height: 44px; }
+    .modal-close { min-width: 44px; min-height: 44px; }
+    .pie-legal a { position: relative; }
+    .pie-legal a::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+    .pc-ver, .review-more, .crimp-guide-link, .fd-vertodos, .mp-zonas-link, .topbar-grupo {
+        position: relative;
+    }
+    .pc-ver::after, .review-more::after, .crimp-guide-link::after, .fd-vertodos::after,
+    .mp-zonas-link::after, .topbar-grupo::after {
+        content: ""; position: absolute; left: -6px; right: -6px; top: 50%;
+        height: 44px; transform: translateY(-50%);
+    }
+}
