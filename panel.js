@@ -1452,7 +1452,7 @@ async function renderProductos() {
             <div class="may-link-txt"><b><i class="fas fa-link"></i> Lista mayorista</b><span>${LINK_MAY}</span></div>
             <div class="may-link-btns">
                 <button class="panel-btn-add" onclick="copiarLink('${LINK_MAY}', this)"><i class="fas fa-copy"></i> Copiar link</button>
-                <a class="panel-btn-add may-link-wa" href="https://wa.me/?text=${encodeURIComponent(msgMay)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Mandar lista</a>
+                <a class="panel-btn-add may-link-wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(msgMay)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Mandar lista</a>
                 <a class="cli-btn" href="${LINK_MAY}" target="_blank" rel="noopener" title="Abrir la lista"><i class="fas fa-arrow-up-right-from-square"></i></a>
             </div>
         </div>
@@ -2589,7 +2589,7 @@ async function renderMayorista(){
             <div class="may-link-txt"><b><i class="fas fa-link"></i> Link de la lista mayorista</b><span>${LINK_MAY}</span></div>
             <div class="may-link-btns">
                 <button class="panel-btn-add" onclick="copiarLink('${LINK_MAY}', this)"><i class="fas fa-copy"></i> Copiar link</button>
-                <a class="panel-btn-add may-link-wa" href="https://wa.me/?text=${encodeURIComponent(msgMay)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Mandar por WhatsApp</a>
+                <a class="panel-btn-add may-link-wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent(msgMay)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Mandar por WhatsApp</a>
                 <a class="cli-btn" href="${LINK_MAY}" target="_blank" rel="noopener" title="Abrir la lista"><i class="fas fa-arrow-up-right-from-square"></i></a>
             </div>
         </div>
@@ -2904,7 +2904,7 @@ function autoTel(pref){
 function waLink(tel, texto){
     const t = soloDigitos(tel); if(!t) return '';
     const limpio = String(texto || '').replace(/[\u{1F000}-\u{1FFFF}\u{FE0F}\u{200D}]/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([.,!?:])/g, '$1');
-    return `https://wa.me/${t.length<=11?'549'+t:t}?text=${encodeURIComponent(limpio)}`;
+    return `https://api.whatsapp.com/send?phone=${t.length<=11?'549'+t:t}&text=${encodeURIComponent(limpio)}`;
 }
 // Mensaje para el cliente de un presupuesto, según su estado (abierto, vencido, ganado o perdido).
 function msgPresupuesto(c){
