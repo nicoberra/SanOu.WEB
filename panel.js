@@ -3925,6 +3925,7 @@ function cerrarModal() {
     document.getElementById('modalOverlay').classList.remove('active');
     document.getElementById('modalForm').classList.remove('active');
     document.body.style.overflow = '';
+    if (_versionPendiente) { _versionPendiente = false; setTimeout(buscarVersionNueva, 400); }   // la versión nueva se aplica al cerrar
 }
 
 // Cartel de confirmación propio (el confirm() nativo no funciona en modo app/pantalla completa).
@@ -3988,12 +3989,22 @@ document.addEventListener('DOMContentLoaded', () => {
 // Al abrir o volver a la app se compara la versión cargada (panel.js?v=…) con la publicada en
 // panel.html (sin caché); si cambió, se recarga UNA vez por versión.
 function versionCargada(){ const s = document.querySelector('script[src*="panel.js?v="]'); return s ? (s.getAttribute('src').split('v=')[1] || '') : ''; }
+let _versionPendiente = false;
+function hayAlgoAbierto(){
+    if (document.querySelector('.reing-capa, .lb-capa')) return true;
+    if (document.querySelector('button[disabled]') && /Guardando|Subiendo/.test(document.body.innerText || '')) return true;
+    return ['modalForm','pickerModal','confirmOverlay','modalOverlay','pickerOverlay']
+        .some(id => { const e = document.getElementById(id); return e && e.classList.contains('active'); });
+}
 async function buscarVersionNueva(){
     try {
         const actual = versionCargada(); if (!actual) return;
         const html = await (await fetch('panel.html?_=' + Date.now(), { cache: 'no-store' })).text();
         const m = html.match(/panel\.js\?v=([\w.-]+)/); const publicada = m && m[1];
         if (!publicada || publicada === actual) return;
+        // Nunca recargar con algo a medio cargar (formulario, selector, cartel de clave o una subida en curso):
+        // se perdería lo escrito. Se reintenta al cerrar el formulario o la próxima vez que se vuelva a la app.
+        if (hayAlgoAbierto()) { _versionPendiente = true; return; }
         if (sessionStorage.getItem('sanou_recarga_' + publicada)) return;   // una sola vez por versión
         sessionStorage.setItem('sanou_recarga_' + publicada, '1');
         location.reload();
