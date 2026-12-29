@@ -130,6 +130,22 @@ const cortar = (s, max) => { s = String(s).replace(/\s+/g, ' ').trim(); if (s.le
 const PRICES_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTtIfGdbPDoIrVhs0zQPEB_wu_rMGz5280eSTygqqTKpjqaFpcZLWN0fSet_4wKgzcZNNEuk2PfK-i0/pub?output=csv';
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbxMW0TTu37oiDySEaGgF--ZLXoz3JNEWhoHvzGViQ4vVQMJGX5AeIi-9C4IcY1Uc1P2/exec';
 const PRECIOS = {};
+// Precio ya escrito en el HTML (lo ven Google y quien entra sin JavaScript); precio-seo.js lo actualiza en vivo.
+const pesos = n => '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function precioFichaHTML(pr) {
+  if (!pr || !(pr.precio > 0)) return '<span class="seo-precio-lbl">Precio</span><span class="seo-precio-consultar">Consultá el precio</span>';
+  return '<span class="seo-precio-lbl">Precio</span><span class="seo-precio-now">' + pesos(pr.precio) + '</span>'
+    + (pr.transfer > 0 && pr.transfer < pr.precio ? '<span class="seo-precio-transfer">Con transferencia <b>' + pesos(pr.transfer) + '</b> · ahorrás ' + pesos(pr.precio - pr.transfer) + '</span>' : '')
+    + (pr.sinStock ? '<span class="seo-precio-stock out">Sin stock · Reservalo: entrega en 20 días</span>' : '<span class="seo-precio-stock ok">En stock · envío a todo el país</span>');
+}
+function precioTarjetaHTML(p) {
+  const pr = PRECIOS[String(p.sheetName || p.name).trim().toLowerCase()];
+  const attr = 'data-sheet="' + esc(p.sheetName || p.name) + '"';
+  if (!pr || !(pr.precio > 0)) return '<div class="seo-cat-precio" ' + attr + '><span class="seo-cat-precio-cargando"></span></div>';
+  return '<div class="seo-cat-precio cargado" ' + attr + '><span class="seo-cat-precio-now">' + pesos(pr.precio) + '</span>'
+    + (pr.transfer > 0 && pr.transfer < pr.precio ? '<span class="seo-cat-precio-tr">Transferencia <b>' + pesos(pr.transfer) + '</b></span>' : '') + '</div>';
+}
+
 function parseLineaCSV(line) {
   const out = []; let cur = '', inQ = false;
   for (let i = 0; i < line.length; i++) {
@@ -155,7 +171,11 @@ async function cargarPrecios() {
       const precio = parseInt(String(f[1] || '').replace(/[^\d]/g, ''), 10) || 0;
       const stock = (f[2] || '').trim().toLowerCase();
       // Planilla = precio con transferencia; el price para Google es el precio normal (+10%, a la centena).
-      if (nombre) PRECIOS[nombre] = { precio: precio > 0 ? Math.round(precio * 1.10 / 100) * 100 : 0, sinStock: stock === 'false' || stock === 'no' };
+      // Igual que la tienda: sin precio en la planilla pero con precio de Mercado Libre → el de ML es el normal y transferencia = ML / 1,10.
+      const ml = parseInt(String(f[3] || '').replace(/[^\d]/g, ''), 10) || 0;
+      const lista = precio > 0 ? Math.round(precio * 1.10 / 100) * 100 : ml;
+      const transfer = precio > 0 ? precio : (ml > 0 ? Math.round(ml / 1.10 / 100) * 100 : 0);
+      if (nombre) PRECIOS[nombre] = { precio: lista, transfer, sinStock: stock === 'false' || stock === 'no' };
     });
   } catch (e) { console.warn('Sin precios del Sheet (se generan sin price):', e.message); }
 }
@@ -223,7 +243,7 @@ function head(opts) {
 function header() {
   return `<body>
     <div class="top-bar">
-        <img src="/camion_amarillo.webp" alt="" class="topbar-truck">
+        <img src="/camion_amarillo.webp" alt="Camión de envíos San Ou" class="topbar-truck">
         🚚 Envíos a todo el país &nbsp;|&nbsp; <a class="topbar-grupo" href="https://chat.whatsapp.com/IDPhIsjDI1319xKoThG5JD" target="_blank" rel="noopener" onclick="(window.dataLayer=window.dataLayer||[]).push({event:'unirse_grupo_whatsapp'})">📲 Sumate a nuestro grupo de WhatsApp</a> &nbsp;|&nbsp; 🔧 Herramientas profesionales
     </div>
     <header class="header">
@@ -368,7 +388,7 @@ function paginaProducto(p) {
                     <h1>${esc(p.name)}</h1>
                     <p class="seo-lead">${esc(desc)}</p>
                     <div class="seo-precio" id="precioVivo" data-sheet="${esc(p.sheetName || p.name)}">
-                        <span class="seo-precio-lbl">Precio</span><span class="seo-precio-consultar">Consultá el precio</span>
+                        ${precioFichaHTML(pr)}
                     </div>
                     <div class="seo-prod-cta">
                         <a class="seo-btn-primary" href="/index.html#producto-${p.id}"><i class="fas fa-store"></i> Ver y comprar en la tienda</a>
@@ -377,7 +397,7 @@ function paginaProducto(p) {
                     <ul class="seo-compra">
                         <li><i class="fas fa-credit-card"></i><span><b>Pagá como quieras:</b> Mercado Pago (tarjeta, débito, cuotas o dinero en cuenta) o transferencia con precio especial.</span></li>
                         <li><i class="fas fa-truck"></i><span><b>Envíos a todo el país:</b> CABA $5.500 · GBA desde $7.000 · Interior por Vía Cargo.</span></li>
-                        <li><i class="fas fa-warehouse"></i><span><b>Retiro sin cargo</b> en nuestro depósito (Versalles, CABA), lunes a viernes de 9 a 17.</span></li>
+                        <li><i class="fas fa-warehouse"></i><span><b>Retiro sin cargo</b> en nuestro depósito (Versalles, CABA), lunes a viernes de 9 a 16:30.</span></li>
                         <li><i class="fas fa-shield-halved"></i><span><b>Garantía por desperfectos de fábrica:</b> no cubre daños por mal uso, golpes o sobrecarga (en esos casos no hay cambio ni reembolso). <a href="/envios.html">Envíos y garantía</a></span></li>
                     </ul>
                 </div>
@@ -424,7 +444,7 @@ function paginaCategoria(key) {
                         <h3>${esc(p.name)}</h3>
                         ${p.badge ? `<span class="seo-badge sm">${esc(p.badge)}</span>` : ''}
                         ${p.desc ? `<p>${esc(p.desc.slice(0, 110))}${p.desc.length > 110 ? '…' : ''}</p>` : ''}
-                        <div class="seo-cat-precio" data-sheet="${esc(p.sheetName || p.name)}"><span class="seo-cat-precio-cargando"></span></div>
+                        ${precioTarjetaHTML(p)}
                         <span class="seo-ver">Ver producto <i class="fas fa-angle-right"></i></span>
                     </div>
                 </a>`).join('\n                ');

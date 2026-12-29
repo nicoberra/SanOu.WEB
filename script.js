@@ -1131,7 +1131,7 @@ function compraInfoHTML(p) {
     return `<div class="compra-info" aria-label="Cómo comprar">
         <div class="ci-row"><i class="fas fa-credit-card" aria-hidden="true"></i><div><b>Pagá como quieras</b><span>Mercado Pago: tarjeta, débito, cuotas o dinero en cuenta · Transferencia con precio especial</span></div></div>
         <div class="ci-row"><i class="fas fa-truck" aria-hidden="true"></i><div><b>Envíos a todo el país</b><span>CABA $5.500 · GBA desde $7.000 · Interior por Vía Cargo</span></div></div>
-        <div class="ci-row"><i class="fas fa-warehouse" aria-hidden="true"></i><div><b>Retiro sin cargo</b><span>En nuestro depósito (Versalles, CABA) · Lunes a viernes de 9 a 17</span></div></div>
+        <div class="ci-row"><i class="fas fa-warehouse" aria-hidden="true"></i><div><b>Retiro sin cargo</b><span>En nuestro depósito (Versalles, CABA) · Lunes a viernes de 9 a 16:30</span></div></div>
         <div class="ci-row"><i class="fas fa-shield-halved" aria-hidden="true"></i><div><b>Garantía por desperfectos de fábrica</b><span>No cubre mal uso (sin cambio ni reembolso) · <a href="envios.html" target="_blank" rel="noopener">Envíos y garantía</a></span></div></div>
     </div>`;
 }
