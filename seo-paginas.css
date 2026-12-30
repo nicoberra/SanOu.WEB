@@ -125,3 +125,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #FFD700; outline-offs
         content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%);
     }
 }
+
+/* Preguntas frecuentes de cada categoría */
+.seo-cat-faq { margin: 48px auto 8px; max-width: 860px; }
+.seo-cat-faq h2 { font-size: 1.4rem; margin-bottom: 14px; }
+.seo-faq-item { border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 0 16px; margin-bottom: 10px; background: rgba(255,255,255,.03); }
+.seo-faq-item summary { cursor: pointer; font-weight: 700; padding: 14px 0; min-height: 44px; list-style-position: outside; }
+.seo-faq-item p { margin: 0 0 14px; line-height: 1.55; opacity: .9; }
+.seo-faq-item a { color: var(--yellow, #FFD700); }

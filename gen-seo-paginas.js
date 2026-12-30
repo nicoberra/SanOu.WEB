@@ -412,6 +412,49 @@ function paginaProducto(p) {
 
 // ── Página de CATEGORÍA ──
 const seoCat = key => SEO_CATS[key] || SEO_CATS.otros;
+// Preguntas frecuentes por categoría (datos del catálogo: rangos y modelos reales). [pregunta, respuesta, [productos a linkear]]
+const FAQ_GENERALES = [
+  ['¿Hacen envíos? ¿Puedo retirar?', 'Sí. Capital (CABA) $5.500 y GBA desde $7.000, con tarifa fija según la zona; al interior enviamos por Vía Cargo con costo a coordinar. También podés retirar sin cargo en nuestro depósito de Versalles (CABA), de lunes a viernes de 9 a 16:30.', []],
+  ['¿Cómo pago?', 'Comprás desde la web con Mercado Pago (tarjeta, débito, cuotas o dinero en cuenta) o por transferencia, que tiene precio especial. Si preferís, consultanos antes por WhatsApp.', []],
+];
+const FAQ_CAT = {
+  pinzas: [
+    ['¿Qué pinza hidráulica necesito para un cable de 95 mm²?', 'Para 95 mm² sirve la HHY-120A (10–120 mm²). Si además vas a crimpar secciones más grandes, la HHY-300A llega hasta 300 mm².', ['Pinza Hidráulica HHY-120A', 'Pinza Hidráulica HHY-300A']],
+    ['¿Cómo elijo el modelo según la sección del cable?', 'Fijate el rango en mm² de cada modelo: HHYJ-50 (6–50), HHY-70A (6–70), HHY-120A (10–120), HHY-300A (16–300), HHY-400A (16–400) y HHY-500 con bomba (16–500). Elegí uno que cubra la sección más grande que uses.', ['Pinza Hidráulica HHYJ-50', 'Pinza Hidráulica HHY-70A 6-70 mm²', 'Pinza Hidráulica HHY-400A', 'Pinza Hidráulica HHY-500 + Bomba']],
+    ['¿Qué diferencia hay entre una pinza manual y una hidráulica?', 'La hidráulica hace la fuerza por vos: con poco esfuerzo deja la terminal firme y pareja, algo que en secciones grandes no se logra con una pinza mecánica. Por eso se usa en instalaciones eléctricas e industriales.', []],
+    ['¿Cómo se crimpa una terminal?', 'Tenemos una guía paso a paso en la web: <a href="/guia-como-crimpar-cables.html">cómo crimpar cables</a>, y otra para <a href="/guia-crimpadoras-hidraulicas.html">elegir la crimpadora</a>.', []],
+  ],
+  dobladoras: [
+    ['¿Qué dobladora necesito según el diámetro del caño?', 'HHW-2J y HHW-2 doblan caños de 1/2" a 2"; la HHW-3J llega hasta 3". Para caños chicos de 10 a 25 mm está la HHW-25S manual.', ['Dobladora de Caños HHW-2J', 'Dobladora de Caños HHW-3J', 'Dobladora de Caños Manual HHW-25S']],
+    ['¿Manual o hidráulica?', 'La manual sirve para diámetros chicos y trabajos ocasionales. Para caños grandes o mucho volumen conviene la hidráulica, que dobla sin esfuerzo.', ['Dobladora de Caños Manual HHW-2']],
+  ],
+  cortahierro: [
+    ['¿Qué diámetro de hierro corta cada cortadora?', 'La HHG-16 corta hasta Ø16 mm y la HHG-22 de Ø4 a 22 mm.', ['Cortadora Hidráulica HHG-16', 'Cortadora Hidráulica HHG-22']],
+    ['¿Tienen cuchillas de repuesto?', 'Sí, para la HHG-22 vendemos el juego de cuchillas por separado.', ['Juego de Cuchillas para Cortadora de Barras HHG-22']],
+  ],
+  sacabocados: [
+    ['¿Qué sacabocados necesito según el agujero?', 'El HHK-8 y el HHK-8C perforan de Ø22 a 60 mm; el HHK-15, de Ø63 a 114 mm.', ['Sacabocados Hidráulico HHK-8', 'Sacabocados Hidráulico HHK-15']],
+    ['¿Venden matrices sueltas?', 'Sí: el juego de matrices de 22 a 60 mm y matrices individuales para el HHK-8.', ['Juego de Matrices 22 a 60 mm para Sacabocados HHK-8']],
+  ],
+  cilindros: [
+    ['¿Qué capacidad de cilindro necesito?', 'Hay de 10, 20, 30, 50 y 100 toneladas (HHYG-10D a HHYG-100D). Elegí uno con margen sobre la fuerza que vas a aplicar.', ['Cilindro Hidráulico HHYG-10D', 'Cilindro Hidráulico HHYG-50D', 'Cilindro Hidráulico HHYG-100D']],
+    ['¿Con qué bomba los uso?', 'Funcionan con la bomba hidráulica manual HHB-700 (700 bar).', ['Bomba Hidráulica Manual HHB-700']],
+  ],
+  bombas: [
+    ['¿Para qué sirve la bomba HHB-700?', 'Es una bomba manual de 700 bar para alimentar cilindros y herramientas hidráulicas de cabezal separado.', ['Bomba Hidráulica Manual HHB-700', 'Cilindro Hidráulico HHYG-20D']],
+  ],
+};
+function faqCatHTML(key) {
+  const items = (FAQ_CAT[key] || []).concat(FAQ_GENERALES);
+  const link = n => { const p = PRODS.find(x => x.name === n); return p ? `<a href="/producto/${prodSlug(p)}.html">${esc(p.name)}</a>` : ''; };
+  const html = items.map(([q, a, ps]) => {
+    const ls = ps.map(link).filter(Boolean);
+    return `<details class="seo-faq-item"><summary>${esc(q)}</summary><p>${a}${ls.length ? ' Ver: ' + ls.join(', ') + '.' : ''}</p></details>`;
+  }).join('\n                ');
+  const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })) };
+  return { html: `<section class="seo-cat-faq"><h2>Preguntas frecuentes</h2>\n                ${html}\n            </section>`, ld };
+}
+
 function paginaCategoria(key) {
   const cat = CATS[key];
   const seo = seoCat(key);
@@ -437,6 +480,8 @@ function paginaCategoria(key) {
       itemListElement: ordenados.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: prodUrl(p) }))
     }
   ];
+  const faq = faqCatHTML(key);
+  jsonld.push(faq.ld);
 
   const cards = ordenados.map(p => `<a class="seo-cat-card" href="/producto/${prodSlug(p)}.html">
                     <div class="seo-cat-card-img"><img src="${imgRoot(p)}" alt="${esc(p.name)} — ${esc(seo.kp)}" loading="lazy">${p.inStock === false ? '<span class="seo-chip-out">Reserva 20 días</span>' : ''}</div>
@@ -466,6 +511,7 @@ function paginaCategoria(key) {
             <div class="seo-cat-grid">
                 ${cards}
             </div>
+            ${faq.html}
         </div>
     </main>
     <script src="/catalogo-fuente.js" defer></script>

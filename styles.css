@@ -5888,3 +5888,8 @@ button, .btn-primary, .btn-wa-hero, .wa-canal-btn, .category-card { touch-action
         height: 44px; transform: translateY(-50%);
     }
 }
+
+/* H1 de la home: solo la frase clave; el slogan va en un párrafo con el mismo look */
+h1.hero-slogan-kw { margin: 0 0 10px; line-height: 1.3; }
+.hero-slogan-frase { margin: 0; display: flex; flex-direction: column; align-items: inherit; line-height: 1.1; }
+@media (max-width: 480px) { h1.hero-slogan-kw { white-space: normal; } }
